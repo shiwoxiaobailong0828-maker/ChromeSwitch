@@ -1,0 +1,29 @@
+# 本地工具、AI 工作区与安全扫描缓存
+.security/
+.codeartsdoer/
+.agents/
+.claude/
+.gemini/
+
+# .NET / Visual Studio 构建与临时文件
+bin/
+obj/
+artifacts/
+publish/
+*.user
+*.suo
+*.tmp
+.vs/
+.vscode/
+
+# 编译生成的大文件不纳入版本控制
+*.exe
+*.dll
+*.pdb
+
+# 测试输出、原子写入备份与本地便携运行配置（防误提交个人数据）
+TestResults/
+*.trx
+*.bak
+config.json
+rules.json
