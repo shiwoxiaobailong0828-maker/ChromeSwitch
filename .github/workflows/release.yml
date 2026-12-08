@@ -21,6 +21,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Pin .NET 10 SDK (runner also ships .NET 11)
+        shell: pwsh
+        run: |
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
+          dotnet --version
+
       - name: Build single-file exe (project build script)
         shell: pwsh
         run: ./build.ps1
