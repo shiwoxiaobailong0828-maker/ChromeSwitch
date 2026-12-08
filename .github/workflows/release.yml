@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build single-file exe (project build script)
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Compose release notes
+        shell: pwsh
+        run: |
+          $info = Get-Content artifacts/build-info.json -Raw | ConvertFrom-Json
+          $notes = @"
+          首个正式版本。单文件自包含 ChromeSwitch.exe（Windows x64），无需安装 .NET 运行时，双击即可运行。纯离线、零遥测，仅只读本机 Chrome 账号显示名与头像，不触碰 Cookie、密码与历史记录。
+
+          SHA-256: $($info.executableSha256)
+          "@
+          [System.IO.File]::WriteAllText("$PWD/release-notes.md", $notes, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $tag = '${{ inputs.tag }}'
+          $exe = 'artifacts/publish/win-x64/ChromeSwitch.exe'
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $exe --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed' }
+            gh release edit $tag --title "ChromeSwitch $tag" --notes-file release-notes.md
+            if ($LASTEXITCODE -ne 0) { throw 'gh release edit failed' }
+          } else {
+            gh release create $tag $exe --title "ChromeSwitch $tag" --notes-file release-notes.md --latest
+            if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
+          }
