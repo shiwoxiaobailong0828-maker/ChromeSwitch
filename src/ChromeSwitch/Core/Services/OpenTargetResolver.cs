@@ -84,7 +84,8 @@ public sealed class OpenTargetResolver : IOpenTargetResolver
             ? StaleOrInvalid("TARGET_STALE", "规则或选择指向的其他浏览器已不存在。")
             : OperationResult<ResolvedLaunchTarget>.Success(new ResolvedLaunchTarget(
                 target,
-                browser.ExecutablePath));
+                browser.ExecutablePath,
+                browser.ProfileDirectory));
     }
 
     private static OperationResult<ResolvedLaunchTarget> StaleOrInvalid(

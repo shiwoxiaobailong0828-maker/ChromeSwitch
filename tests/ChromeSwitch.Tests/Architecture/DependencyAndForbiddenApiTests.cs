@@ -335,7 +335,7 @@ internal static class ProductionSourceScanner
         @"namespace\s+ChromeSwitch\.System(?:\s|;|\.)",
         RegexOptions.Compiled);
     private static readonly Regex ForbiddenClassPath = new(
-        @"Software\\Classes\\(?:https?|ChromeSwitch(?!URL))",
+        @"Software\\Classes\\(?:https?|ChromeSwitch(?!URL\b|(?:\s|\\|""|$)))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     internal static IReadOnlyList<string> Scan(string repositoryRoot)

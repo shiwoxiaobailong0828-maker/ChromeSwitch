@@ -4,8 +4,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using ChromeSwitch.Core.Abstractions;
+using ChromeSwitch.Core.Models;
 using ChromeSwitch.UI.Imaging;
 using ChromeSwitch.UI.Input;
 using ChromeSwitch.UI.Placement;
@@ -48,6 +50,7 @@ public partial class PickerWindow : Window
     {
         PerMonitorWindowPlacer.Place(this);
         _currentMonitor = PerMonitorWindowPlacer.GetCurrentMonitor(this);
+        PlayEntranceAnimation();
         Activate();
         Focus();
         SetForegroundWindow(new WindowInteropHelper(this).Handle);
@@ -55,10 +58,22 @@ public partial class PickerWindow : Window
         await LoadImagesAsync();
     }
 
+    private void PlayEntranceAnimation()
+    {
+        var duration = new Duration(TimeSpan.FromMilliseconds(105));
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        RootFrame.Opacity = 0.0;
+        RootScale.ScaleX = 0.97;
+        RootScale.ScaleY = 0.97;
+        RootFrame.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, duration) { EasingFunction = easing });
+        RootScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.97, 1.0, duration) { EasingFunction = easing });
+        RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.97, 1.0, duration) { EasingFunction = easing });
+    }
+
     private void OnActivated(object? sender, EventArgs e)
     {
         _activation.Activated();
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Topmost = false);
+        // Keep Topmost = true for the short lifetime of the picker so pinned chat windows do not bury or auto-close it.
         Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusSelectedTarget);
     }
 
@@ -84,9 +99,44 @@ public partial class PickerWindow : Window
         PerMonitorWindowPlacer.PlaceOnCurrentMonitor(this);
     }
 
+    private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_viewModel.State != PickerState.Selecting)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            _viewModel.CloseSearch();
+            ResizeAndClampToMonitor();
+            FocusSelectedTarget();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is Key.Down or Key.Up)
+        {
+            _viewModel.MoveSelection(e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            _ = _viewModel.OpenSelectedAsync();
+            e.Handled = true;
+        }
+    }
+
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (!IsActive || _viewModel.State != PickerState.Selecting)
+        {
+            return;
+        }
+
+        if (Keyboard.FocusedElement == SearchBox)
         {
             return;
         }
@@ -101,7 +151,7 @@ public partial class PickerWindow : Window
             case PickerInputKind.None:
                 return;
             case PickerInputKind.Number:
-                await _viewModel.SelectNumberAsync(action.Number, action.Incognito);
+                await _viewModel.SelectNumberWithPrivateAsync(action.Number, action.Incognito);
                 break;
             case PickerInputKind.MoveNext:
                 var expandedBeforeNext = _viewModel.IsOtherExpanded;
@@ -127,26 +177,75 @@ public partial class PickerWindow : Window
                 await _viewModel.OpenSelectedAsync();
                 break;
             case PickerInputKind.Cancel:
-                _viewModel.Cancel();
+                if (_viewModel.IsSearchOpen)
+                {
+                    _viewModel.CloseSearch();
+                    ResizeAndClampToMonitor();
+                    FocusSelectedTarget();
+                }
+                else
+                {
+                    _viewModel.Cancel();
+                }
+
+                break;
+            case PickerInputKind.ToggleRemember:
+                _viewModel.ToggleRememberHost();
+                break;
+            case PickerInputKind.OpenIncognito:
+                await _viewModel.OpenPrivateAsync();
+                break;
+            case PickerInputKind.CopyUrl:
+                await _viewModel.CopyAsync();
+                break;
+            case PickerInputKind.ToggleOther:
+                if (_viewModel.ShowExpandToggle)
+                {
+                    _viewModel.ToggleOtherExpanded();
+                    ResizeAndClampToMonitor();
+                }
+
+                break;
+            case PickerInputKind.OpenSearch:
+                OpenSearchAndFocus();
                 break;
         }
 
         e.Handled = true;
     }
 
+    private void Search_Click(object sender, RoutedEventArgs e) => OpenSearchAndFocus();
+
+    private void OpenSearchAndFocus()
+    {
+        _viewModel.OpenSearch();
+        ResizeAndClampToMonitor();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            SearchBox.Focus();
+            Keyboard.Focus(SearchBox);
+        });
+    }
+
     private async void Target_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: TargetItemViewModel item })
         {
-            await _viewModel.SelectItemAsync(
-                item,
-                Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+            var wantsPrivate = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            if (wantsPrivate && !item.IsChrome && item.SupportsPrivate)
+            {
+                await _viewModel.SelectItemWithModeAsync(item, LaunchMode.Private);
+            }
+            else
+            {
+                await _viewModel.SelectItemAsync(item, wantsPrivate);
+            }
         }
     }
 
     private async void Incognito_Click(object sender, RoutedEventArgs e)
     {
-        await _viewModel.OpenIncognitoAsync();
+        await _viewModel.OpenPrivateAsync();
     }
 
     private async void Copy_Click(object sender, RoutedEventArgs e)
@@ -216,14 +315,21 @@ public partial class PickerWindow : Window
     private async Task LoadImagesAsync()
     {
         var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var isDark = Styles.ThemeManager.IsDarkTheme;
         var chromeItems = _viewModel.ChromeItems.ToArray();
         var otherItems = _viewModel.OtherItems.ToArray();
         foreach (var item in chromeItems)
         {
             var loaded = await _avatarLoader.LoadAsync(item.AvatarFilePath, dpi);
-            if (!_resourcesReleased && loaded is not null)
+            if (!_resourcesReleased)
             {
-                item.Image = loaded;
+                item.Image = loaded ?? FallbackBadgeFactory.Create(
+                    item.Id,
+                    item.DisplayName,
+                    size: 64,
+                    dpiScale: dpi,
+                    preferredArgb: item.HighlightColorArgb,
+                    isDarkTheme: isDark);
             }
 
             if (_resourcesReleased)
@@ -234,13 +340,18 @@ public partial class PickerWindow : Window
 
         foreach (var item in otherItems)
         {
-            if (item.IconExecutablePath is null)
+            ImageSource? loaded = null;
+            if (!string.IsNullOrWhiteSpace(item.AvatarFilePath))
             {
-                continue;
+                loaded = await _avatarLoader.LoadAsync(item.AvatarFilePath, dpi);
             }
 
-            var loaded = await Task.Run(() =>
-                IconImageLoader.Load(_iconExtractor, item.IconExecutablePath, 32));
+            if (loaded is null && item.IconExecutablePath is not null)
+            {
+                loaded = await Task.Run(() =>
+                    IconImageLoader.Load(_iconExtractor, item.IconExecutablePath, (int)Math.Ceiling(32 * dpi)));
+            }
+
             if (!_resourcesReleased && loaded is not null)
             {
                 item.Image = loaded;

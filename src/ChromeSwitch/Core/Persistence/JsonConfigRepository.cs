@@ -4,7 +4,7 @@ using ChromeSwitch.Core.Models;
 
 namespace ChromeSwitch.Core.Persistence;
 
-public sealed class JsonConfigRepository : IConfigRepository, IScopedConfigRepository
+public sealed class JsonConfigRepository : IConfigRepository, IScopedConfigRepository, IAppSettingsRepository
 {
     private readonly string _path;
     private readonly JsonContractSerializer _serializer;
@@ -118,6 +118,111 @@ public sealed class JsonConfigRepository : IConfigRepository, IScopedConfigRepos
         return await Task.Run(
             () => _lock.Run(() => SaveOtherBrowsersCore(normalized, discovered)),
             cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AppConfig>> SaveThemeAsync(
+        string? theme,
+        CancellationToken cancellationToken)
+    {
+        return await Task.Run(
+            () => _lock.Run(() => SaveSettingCore(
+                doc => _serializer.MergeTheme(doc, theme),
+                cfg => cfg.Theme == AppConfig.NormalizeTheme(theme)
+                    ? null
+                    : new UserError("JSON_VERIFY", "config.json 未包含本次外观主题设置。"))),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AppConfig>> SaveStripTrackingAsync(
+        bool enabled,
+        CancellationToken cancellationToken)
+    {
+        return await Task.Run(
+            () => _lock.Run(() => SaveSettingCore(
+                doc => _serializer.MergeStripTracking(doc, enabled),
+                cfg => cfg.StripTrackingParameters == enabled
+                    ? null
+                    : new UserError("JSON_VERIFY", "config.json 未包含本次参数净化设置。"))),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AppConfig>> SaveAutoSaveAsync(
+        bool enabled,
+        CancellationToken cancellationToken)
+    {
+        return await Task.Run(
+            () => _lock.Run(() => SaveSettingCore(
+                doc => _serializer.MergeAutoSave(doc, enabled),
+                cfg => cfg.AutoSavePreferences == enabled
+                    ? null
+                    : new UserError("JSON_VERIFY", "config.json 未包含本次自动保存设置。"))),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AppConfig>> SaveSourceAppRulesAsync(
+        IReadOnlyList<SourceAppRule> rules,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var sanitized = new List<SourceAppRule>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in rules)
+        {
+            var processName = Path.GetFileNameWithoutExtension(rule.ProcessName?.Trim() ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(processName) ||
+                !Enum.IsDefined(rule.Target.Kind) ||
+                !TargetIdValidator.IsValid(rule.Target.Id) ||
+                !Enum.IsDefined(rule.Action))
+            {
+                return Failure("CONFIG_SOURCE_APPS", "来源应用规则包含无效进程名或目标，尚未保存。");
+            }
+
+            if (seen.Add(processName))
+            {
+                sanitized.Add(new SourceAppRule(processName, rule.Target, rule.Action));
+            }
+        }
+
+        return await Task.Run(
+            () => _lock.Run(() => SaveSettingCore(
+                doc => _serializer.MergeSourceAppRules(doc, sanitized),
+                cfg => cfg.SourceAppRules.Count == sanitized.Count
+                    ? null
+                    : new UserError("JSON_VERIFY", "config.json 未包含本次来源应用规则。"))),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private OperationResult<AppConfig> SaveSettingCore(
+        Func<ConfigDocument, System.Text.Json.Nodes.JsonObject> merge,
+        Func<AppConfig, UserError?> verify)
+    {
+        var latest = _serializer.ReadConfig(_path);
+        if (latest.Result.FatalError is not null)
+        {
+            return Failure(latest.Result.FatalError);
+        }
+
+        var merged = merge(latest);
+        var validation = _serializer.ValidateConfig(merged);
+        if (validation.FatalError is not null)
+        {
+            return Failure(validation.FatalError);
+        }
+
+        var write = _store.Write(merged, () =>
+        {
+            var current = _serializer.ReadConfig(_path).Result;
+            return current.FatalError ?? verify(current.Config);
+        });
+        if (!write.IsSuccess)
+        {
+            return Failure(write.Error!);
+        }
+
+        var saved = _serializer.ReadConfig(_path).Result;
+        return saved.FatalError is null
+            ? OperationResult<AppConfig>.Success(saved.Config)
+            : Failure(saved.FatalError);
     }
 
     private OperationResult<AppConfig> SaveChromeCore(

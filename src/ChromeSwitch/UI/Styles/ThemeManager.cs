@@ -29,6 +29,25 @@ internal static class ThemeManager
 
     internal static void ApplySystemTheme() => Apply(AppThemeMode.System);
 
+    internal static void ApplyFromConfig(string? configTheme)
+    {
+        var mode = configTheme?.Trim().ToLowerInvariant() switch
+        {
+            "light" => AppThemeMode.Light,
+            "system" => AppThemeMode.System,
+            "dark" => AppThemeMode.Dark,
+            _ => AppThemeMode.Dark,
+        };
+        Apply(mode);
+    }
+
+    internal static string ModeConfigValue => CurrentMode switch
+    {
+        AppThemeMode.Light => "light",
+        AppThemeMode.System => "system",
+        _ => "dark",
+    };
+
     internal static AppThemeMode CycleTheme()
     {
         var next = CurrentMode switch

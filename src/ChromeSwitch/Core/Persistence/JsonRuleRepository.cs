@@ -4,7 +4,11 @@ using ChromeSwitch.Core.Models;
 
 namespace ChromeSwitch.Core.Persistence;
 
-public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
+public sealed class JsonRuleRepository :
+    IRuleRepository,
+    IRuleRenameRepository,
+    IRulePatternRepository,
+    IRuleImportExportRepository
 {
     private readonly string _path;
     private readonly JsonContractSerializer _serializer;
@@ -65,6 +69,31 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
             cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<OperationResult<DomainRule>> UpsertPatternAsync(
+        string patternText,
+        OpenTarget target,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var pattern = _serializer.NormalizePattern(patternText);
+        if (!pattern.IsSuccess)
+        {
+            return OperationResult<DomainRule>.Failure(pattern.Error!);
+        }
+
+        if (!Enum.IsDefined(target.Kind) || !TargetIdValidator.IsValid(target.Id))
+        {
+            return OperationResult<DomainRule>.Failure(new UserError(
+                "RULE_TARGET",
+                "规则目标类型或逻辑 ID 无效，尚未保存。"));
+        }
+
+        var rule = new DomainRule(pattern.Value.Host, target, pattern.Value.PathPrefix);
+        return await Task.Run(
+            () => _lock.Run(() => UpsertCore(rule)),
+            cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<OperationResult<string>> DeleteAsync(
         string hostText,
         CancellationToken cancellationToken)
@@ -78,6 +107,22 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
         var normalizedHost = host.Value!;
         return await Task.Run(
             () => _lock.Run(() => DeleteCore(normalizedHost)),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<string>> DeletePatternAsync(
+        string patternText,
+        CancellationToken cancellationToken)
+    {
+        var pattern = _serializer.NormalizePattern(patternText);
+        if (!pattern.IsSuccess)
+        {
+            return OperationResult<string>.Failure(pattern.Error!);
+        }
+
+        var key = JsonContractSerializer.BuildPatternKey(pattern.Value.Host, pattern.Value.PathPrefix);
+        return await Task.Run(
+            () => _lock.Run(() => DeleteCore(key)),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -113,21 +158,167 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
                 .ConfigureAwait(false);
         }
 
+        var newRule = new DomainRule(replacement.Value!, target);
         return await Task.Run(
-            () => _lock.Run(() => RenameCore(original.Value!, replacement.Value!, target)),
+            () => _lock.Run(() => RenameCore(original.Value!, newRule)),
             cancellationToken).ConfigureAwait(false);
     }
 
-    private OperationResult<DomainRule> RenameCore(
-        string originalHost,
-        string newHost,
-        OpenTarget target)
+    public async Task<OperationResult<DomainRule>> RenamePatternAsync(
+        string originalPattern,
+        string newPattern,
+        OpenTarget target,
+        CancellationToken cancellationToken)
     {
-        originalHost = _serializer.NormalizeHost(originalHost).Value!;
-        newHost = _serializer.NormalizeHost(newHost).Value!;
-        if (originalHost == newHost)
+        ArgumentNullException.ThrowIfNull(target);
+        var original = _serializer.NormalizePattern(originalPattern);
+        var replacement = _serializer.NormalizePattern(newPattern);
+        if (!original.IsSuccess)
         {
-            return UpsertCore(new DomainRule(newHost, target));
+            return OperationResult<DomainRule>.Failure(original.Error!);
+        }
+
+        if (!replacement.IsSuccess)
+        {
+            return OperationResult<DomainRule>.Failure(replacement.Error!);
+        }
+
+        if (!Enum.IsDefined(target.Kind) || !TargetIdValidator.IsValid(target.Id))
+        {
+            return OperationResult<DomainRule>.Failure(new UserError(
+                "RULE_TARGET",
+                "规则目标类型或逻辑 ID 无效，尚未保存。"));
+        }
+
+        var oldKey = JsonContractSerializer.BuildPatternKey(original.Value.Host, original.Value.PathPrefix);
+        var newRule = new DomainRule(replacement.Value.Host, target, replacement.Value.PathPrefix);
+        if (oldKey == newRule.Pattern)
+        {
+            return await Task.Run(
+                () => _lock.Run(() => UpsertCore(newRule)),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Task.Run(
+            () => _lock.Run(() => RenameCore(oldKey, newRule)),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<int>> ExportRulesAsync(
+        string filePath,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return OperationResult<int>.Failure(new UserError("EXPORT_PATH", "导出路径不能为空。"));
+        }
+
+        return await Task.Run(() =>
+        {
+            var document = _serializer.ReadRules(_path);
+            if (document.Result.FatalError is not null)
+            {
+                return OperationResult<int>.Failure(document.Result.FatalError);
+            }
+
+            var writeDoc = new RuleWriteDocument(document.Root, document.Entries);
+            var targetStore = new AtomicJsonFileStore(Path.GetFullPath(filePath));
+            var bytes = writeDoc.ToUtf8Bytes();
+            var write = targetStore.Write(
+                System.Text.Json.Nodes.JsonNode.Parse(bytes)!.AsObject(),
+                () => null);
+            return write.IsSuccess
+                ? OperationResult<int>.Success(document.Result.Rules.Count)
+                : OperationResult<int>.Failure(write.Error!);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<RuleImportSummary>> ImportRulesAsync(
+        string filePath,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return OperationResult<RuleImportSummary>.Failure(new UserError("IMPORT_PATH", "导入路径不能为空。"));
+        }
+
+        return await Task.Run(() => _lock.Run(() =>
+        {
+            var source = _serializer.ReadRules(Path.GetFullPath(filePath));
+            if (!source.Exists)
+            {
+                return OperationResult<RuleImportSummary>.Failure(new UserError("IMPORT_MISSING", "选择的规则文件不存在。"));
+            }
+
+            if (source.Result.FatalError is not null)
+            {
+                return OperationResult<RuleImportSummary>.Failure(source.Result.FatalError);
+            }
+
+            var latest = _serializer.ReadRules(_path);
+            if (latest.Result.FatalError is not null)
+            {
+                return OperationResult<RuleImportSummary>.Failure(latest.Result.FatalError);
+            }
+
+            var existingKeys = latest.Result.Rules.Select(r => r.Pattern).ToHashSet(StringComparer.Ordinal);
+            var added = 0;
+            var updated = 0;
+            var skipped = source.Result.Issues.Count;
+            var mergedDoc = latest;
+            var currentHosts = latest.EntryHosts.ToList();
+            foreach (var rule in source.Result.Rules)
+            {
+                if (existingKeys.Contains(rule.Pattern))
+                {
+                    updated++;
+                }
+                else
+                {
+                    added++;
+                    existingKeys.Add(rule.Pattern);
+                }
+
+                var work = new RuleDocument(mergedDoc.Root, mergedDoc.Result, currentHosts, mergedDoc.Exists);
+                work.Entries.AddRange(mergedDoc.Entries);
+                var updatedDoc = _serializer.MergeUpsert(work, rule);
+                var nextBytes = updatedDoc.ToUtf8Bytes();
+                var validation = _serializer.ValidateRules(updatedDoc);
+                if (validation.FatalError is not null)
+                {
+                    return OperationResult<RuleImportSummary>.Failure(validation.FatalError);
+                }
+
+                mergedDoc = _serializer.ParseRules(nextBytes, "rules.json", true);
+                currentHosts = mergedDoc.EntryHosts.ToList();
+            }
+
+            if (added == 0 && updated == 0)
+            {
+                return OperationResult<RuleImportSummary>.Success(new RuleImportSummary(0, 0, skipped));
+            }
+
+            var finalWriteDoc = new RuleWriteDocument(mergedDoc.Root, mergedDoc.Entries);
+            var finalValidation = _serializer.ValidateRules(finalWriteDoc);
+            if (finalValidation.FatalError is not null)
+            {
+                return OperationResult<RuleImportSummary>.Failure(finalValidation.FatalError);
+            }
+
+            var write = _store.Write(finalWriteDoc, () => null);
+            return write.IsSuccess
+                ? OperationResult<RuleImportSummary>.Success(new RuleImportSummary(added, updated, skipped))
+                : OperationResult<RuleImportSummary>.Failure(write.Error!);
+        }), cancellationToken).ConfigureAwait(false);
+    }
+
+    private OperationResult<DomainRule> RenameCore(
+        string originalPattern,
+        DomainRule newRule)
+    {
+        if (originalPattern == newRule.Pattern)
+        {
+            return UpsertCore(newRule);
         }
 
         var latest = _serializer.ReadRules(_path);
@@ -136,21 +327,20 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
             return OperationResult<DomainRule>.Failure(latest.Result.FatalError);
         }
 
-        var merged = _serializer.MergeRename(latest, originalHost, newHost, target);
+        var merged = _serializer.MergeRenamePattern(latest, originalPattern, newRule);
         var validation = _serializer.ValidateRules(merged);
         if (validation.FatalError is not null)
         {
             return OperationResult<DomainRule>.Failure(validation.FatalError);
         }
 
-        var expected = new DomainRule(newHost, target);
-        var write = _store.Write(merged, () => VerifyRename(originalHost, expected));
+        var write = _store.Write(merged, () => VerifyRename(originalPattern, newRule));
         return write.IsSuccess
-            ? OperationResult<DomainRule>.Success(expected)
+            ? OperationResult<DomainRule>.Success(newRule)
             : OperationResult<DomainRule>.Failure(write.Error!);
     }
 
-    private UserError? VerifyRename(string originalHost, DomainRule expected)
+    private UserError? VerifyRename(string originalPattern, DomainRule expected)
     {
         var current = _serializer.ReadRules(_path);
         if (current.Result.FatalError is not null)
@@ -158,9 +348,9 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
             return current.Result.FatalError;
         }
 
-        if (current.EntryHosts.Any(host => host == originalHost))
+        if (current.EntryHosts.Any(host => host == originalPattern))
         {
-            return new UserError("JSON_VERIFY", "rules.json 仍包含改名前的旧主机。");
+            return new UserError("JSON_VERIFY", "rules.json 仍包含改名前的旧规则。");
         }
 
         return VerifyUpsert(expected);
@@ -168,13 +358,6 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
 
     private OperationResult<DomainRule> UpsertCore(DomainRule rule)
     {
-        var normalizedHost = _serializer.NormalizeHost(rule.Host);
-        if (!normalizedHost.IsSuccess)
-        {
-            return OperationResult<DomainRule>.Failure(normalizedHost.Error!);
-        }
-
-        rule = new DomainRule(normalizedHost.Value!, rule.Target);
         var latest = _serializer.ReadRules(_path);
         if (latest.Result.FatalError is not null)
         {
@@ -194,31 +377,24 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
             : OperationResult<DomainRule>.Failure(write.Error!);
     }
 
-    private OperationResult<string> DeleteCore(string normalizedHost)
+    private OperationResult<string> DeleteCore(string patternKey)
     {
-        var normalized = _serializer.NormalizeHost(normalizedHost);
-        if (!normalized.IsSuccess)
-        {
-            return OperationResult<string>.Failure(normalized.Error!);
-        }
-
-        normalizedHost = normalized.Value!;
         var latest = _serializer.ReadRules(_path);
         if (latest.Result.FatalError is not null)
         {
             return OperationResult<string>.Failure(latest.Result.FatalError);
         }
 
-        var merged = _serializer.MergeDelete(latest, normalizedHost);
+        var merged = _serializer.MergeDelete(latest, patternKey);
         var validation = _serializer.ValidateRules(merged);
         if (validation.FatalError is not null)
         {
             return OperationResult<string>.Failure(validation.FatalError);
         }
 
-        var write = _store.Write(merged, () => VerifyDelete(normalizedHost));
+        var write = _store.Write(merged, () => VerifyDelete(patternKey));
         return write.IsSuccess
-            ? OperationResult<string>.Success(normalizedHost)
+            ? OperationResult<string>.Success(patternKey)
             : OperationResult<string>.Failure(write.Error!);
     }
 
@@ -231,12 +407,12 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
         }
 
         var rawMatches = current.EntryHosts.Count(host =>
-            string.Equals(host, expected.Host, StringComparison.Ordinal));
+            string.Equals(host, expected.Pattern, StringComparison.Ordinal));
         var matches = current.Result.Rules.Where(rule =>
-            string.Equals(rule.Host, expected.Host, StringComparison.Ordinal)).ToArray();
+            string.Equals(rule.Pattern, expected.Pattern, StringComparison.Ordinal)).ToArray();
         if (rawMatches != 1 || matches.Length != 1)
         {
-            return new UserError("JSON_VERIFY", "rules.json 中本次主机规则不唯一。");
+            return new UserError("JSON_VERIFY", "rules.json 中本次规则不唯一。");
         }
 
         var actual = matches[0].Target;
@@ -246,7 +422,7 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
             : new UserError("JSON_VERIFY", "rules.json 未包含本次规则目标。");
     }
 
-    private UserError? VerifyDelete(string normalizedHost)
+    private UserError? VerifyDelete(string patternKey)
     {
         var current = _serializer.ReadRules(_path);
         if (current.Result.FatalError is not null)
@@ -255,9 +431,8 @@ public sealed class JsonRuleRepository : IRuleRepository, IRuleRenameRepository
         }
 
         return current.EntryHosts.Any(host =>
-            string.Equals(host, normalizedHost, StringComparison.Ordinal))
-            ? new UserError("JSON_VERIFY", "rules.json 仍包含待删除主机。")
+            string.Equals(host, patternKey, StringComparison.Ordinal))
+            ? new UserError("JSON_VERIFY", "rules.json 仍包含待删除规则。")
             : null;
     }
-
 }

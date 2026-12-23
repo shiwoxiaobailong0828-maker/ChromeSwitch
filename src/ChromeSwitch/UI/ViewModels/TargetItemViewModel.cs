@@ -7,6 +7,7 @@ namespace ChromeSwitch.UI.ViewModels;
 internal sealed class TargetItemViewModel : ViewModelBase
 {
     private bool _isSelected;
+    private int _number;
     private ImageSource? _image;
 
     internal TargetItemViewModel(
@@ -15,14 +16,18 @@ internal sealed class TargetItemViewModel : ViewModelBase
         string? subtitle,
         string? avatarFilePath,
         string? iconExecutablePath,
-        int number)
+        int number,
+        uint? highlightColorArgb = null,
+        bool supportsPrivate = false)
     {
         Target = target;
         DisplayName = displayName;
         Subtitle = subtitle;
         AvatarFilePath = avatarFilePath;
         IconExecutablePath = iconExecutablePath;
-        Number = number;
+        _number = number;
+        HighlightColorArgb = highlightColorArgb;
+        SupportsPrivate = supportsPrivate;
     }
 
     internal OpenTarget Target { get; }
@@ -39,7 +44,15 @@ internal sealed class TargetItemViewModel : ViewModelBase
 
     internal string? IconExecutablePath { get; }
 
-    public int Number { get; }
+    internal uint? HighlightColorArgb { get; }
+
+    internal bool SupportsPrivate { get; }
+
+    public int Number
+    {
+        get => _number;
+        internal set => SetProperty(ref _number, value);
+    }
 
     internal bool IsChrome => Target.Kind == OpenTargetKind.ChromeProfile;
 

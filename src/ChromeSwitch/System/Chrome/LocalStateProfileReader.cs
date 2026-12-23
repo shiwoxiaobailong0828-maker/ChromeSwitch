@@ -205,7 +205,15 @@ public sealed class LocalStateProfileReader : IChromeProfileReader
             }
         }
 
-        profile = new ChromeProfile(entry.Name, displayName!, subtitle, avatar);
+        uint? highlightColorArgb = null;
+        if (entry.Value.TryGetProperty("profile_highlight_color", out var colorElement) &&
+            colorElement.ValueKind == JsonValueKind.Number &&
+            colorElement.TryGetInt32(out var signedArgb))
+        {
+            highlightColorArgb = unchecked((uint)signedArgb);
+        }
+
+        profile = new ChromeProfile(entry.Name, displayName!, subtitle, avatar, highlightColorArgb);
         return true;
     }
 

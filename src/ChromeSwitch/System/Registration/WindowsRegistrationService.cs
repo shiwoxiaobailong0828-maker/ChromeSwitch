@@ -14,9 +14,19 @@ public sealed class WindowsRegistrationService : IRegistrationService
 {
     private const string ClientRoot = @"Software\Clients\StartMenuInternet\ChromeSwitch";
     private const string ProgIdRoot = @"Software\Classes\ChromeSwitchURL";
+    private const string CompanionProtocolRoot = @"Software\Classes\chromeswitch";
     private const string RegisteredApplications = @"Software\RegisteredApplications";
     private const string CapabilityReference = @"Software\Clients\StartMenuInternet\ChromeSwitch\Capabilities";
     private const string ApplicationDescription = "在本机 Chrome Profile 或其他浏览器之间分流 http/https 链接";
+
+    private static readonly string[] CompanionProtocolCleanupKeys =
+    [
+        CompanionProtocolRoot + @"\shell\open\command",
+        CompanionProtocolRoot + @"\shell\open",
+        CompanionProtocolRoot + @"\shell",
+        CompanionProtocolRoot + @"\DefaultIcon",
+        CompanionProtocolRoot,
+    ];
 
     private static readonly string[] ClientCleanupKeys =
     [
@@ -212,6 +222,13 @@ public sealed class WindowsRegistrationService : IRegistrationService
                 changed |= CleanupBranch(ProgIdRoot, ProgIdCleanupKeys, journal, ref retainedUnknownData);
             }
 
+            var protocolCanCleanup = !IsIdentityConflict(CompanionProtocolRoot, null, "URL:ChromeSwitch Companion Protocol") &&
+                                     HasOwnIdentityValue(CompanionProtocolRoot, null, "URL:ChromeSwitch Companion Protocol");
+            if (protocolCanCleanup)
+            {
+                changed |= CleanupBranch(CompanionProtocolRoot, CompanionProtocolCleanupKeys, journal, ref retainedUnknownData);
+            }
+
             var guidance = "请在 Windows 默认应用里重新选择 Chrome 或其他浏览器。";
             if (retainedUnknownData)
             {
@@ -230,6 +247,93 @@ public sealed class WindowsRegistrationService : IRegistrationService
         }
     }
 
+    internal bool IsProtocolRegistered(string currentExecutablePath)
+    {
+        if (!TryValidateCurrentExecutable(currentExecutablePath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var fullPath = Path.GetFullPath(currentExecutablePath);
+            var expectedCommand = $"\"{fullPath}\" --single-argument %1";
+            return HasOwnIdentityValue(CompanionProtocolRoot, null, "URL:ChromeSwitch Companion Protocol") &&
+                   ReadValue(CompanionProtocolRoot, "URL Protocol") is { Exists: true, IsString: true } &&
+                   ReadValue(CompanionProtocolRoot + @"\shell\open\command", null) is { Exists: true, IsString: true, Text: var cmd } &&
+                   string.Equals(cmd, expectedCommand, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (IsRegistryException(exception))
+        {
+            return false;
+        }
+    }
+
+    internal OperationResult<RegistrationSummary> RegisterProtocol(string currentExecutablePath)
+    {
+        if (!TryValidateCurrentExecutable(currentExecutablePath))
+        {
+            return Failure("REG_PATH", "当前程序路径无效，不能注册扩展协议。");
+        }
+
+        try
+        {
+            if (IsIdentityConflict(CompanionProtocolRoot, null, "URL:ChromeSwitch Companion Protocol"))
+            {
+                return Failure("REG_CONFLICT", "chromeswitch:// 协议键已被其他程序占用，已停止覆盖。");
+            }
+
+            var journal = new RegistryChangeJournal(_registry);
+            var changed = false;
+            try
+            {
+                foreach (var operation in BuildProtocolOperations(currentExecutablePath))
+                {
+                    EnsureKey(operation.Path, journal, trackCreated: true);
+                    changed |= SetStringIfDifferent(operation.Path, operation.ValueName, operation.Data, journal);
+                }
+
+                return OperationResult<RegistrationSummary>.Success(new RegistrationSummary(
+                    changed,
+                    "已注册 chromeswitch:// 浏览器扩展协议（仅弹出选号窗，不会静默跳转）。"));
+            }
+            catch (Exception exception) when (IsRegistryException(exception))
+            {
+                var rollbackErrors = journal.Rollback();
+                return rollbackErrors.Count > 0
+                    ? Failure("REG_ROLLBACK_FAILED", "扩展协议注册失败，且部分回滚失败。")
+                    : Failure("REG_FAILED", "扩展协议注册失败，已恢复本次修改。");
+            }
+        }
+        catch (Exception exception) when (IsRegistryException(exception))
+        {
+            return Failure("REG_READ_FAILED", "读取注册信息失败，未执行写入。");
+        }
+    }
+
+    internal OperationResult<RegistrationSummary> CleanupProtocol()
+    {
+        var journal = new RegistryChangeJournal(_registry);
+        var changed = false;
+        var retainedUnknownData = false;
+        try
+        {
+            if (HasOwnIdentityValue(CompanionProtocolRoot, null, "URL:ChromeSwitch Companion Protocol"))
+            {
+                changed |= CleanupBranch(CompanionProtocolRoot, CompanionProtocolCleanupKeys, journal, ref retainedUnknownData);
+            }
+
+            return OperationResult<RegistrationSummary>.Success(new RegistrationSummary(
+                changed,
+                retainedUnknownData ? "已清理自有扩展协议项，保留非本程序数据。" : "已卸载 chromeswitch:// 扩展协议。"));
+        }
+        catch (Exception exception) when (IsRegistryException(exception))
+        {
+            _ = journal.Rollback();
+            return Failure("REG_CLEANUP_FAILED", "扩展协议清理失败，已尽力恢复。");
+        }
+    }
+
     private bool CleanupBranch(
         string root,
         IReadOnlyList<string> cleanupKeys,
@@ -237,7 +341,10 @@ public sealed class WindowsRegistrationService : IRegistrationService
         ref bool retainedUnknownData)
     {
         var changed = false;
-        foreach (var operation in BuildOperations(@"C:\ChromeSwitch.exe")
+        var ops = root == CompanionProtocolRoot
+            ? BuildProtocolOperations(@"C:\ChromeSwitch.exe")
+            : BuildOperations(@"C:\ChromeSwitch.exe");
+        foreach (var operation in ops
             .Where(operation => operation.Path == root ||
                                 operation.Path.StartsWith(root + "\\", StringComparison.Ordinal)))
         {
@@ -330,7 +437,9 @@ public sealed class WindowsRegistrationService : IRegistrationService
             var ownKey = string.Equals(current, ClientRoot, StringComparison.OrdinalIgnoreCase) ||
                          current.StartsWith(ClientRoot + "\\", StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(current, ProgIdRoot, StringComparison.OrdinalIgnoreCase) ||
-                         current.StartsWith(ProgIdRoot + "\\", StringComparison.OrdinalIgnoreCase);
+                         current.StartsWith(ProgIdRoot + "\\", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(current, CompanionProtocolRoot, StringComparison.OrdinalIgnoreCase) ||
+                         current.StartsWith(CompanionProtocolRoot + "\\", StringComparison.OrdinalIgnoreCase);
             if (!ownKey)
             {
                 throw new IOException("注册所需的标准父键不存在，已按白名单限制停止。");
@@ -449,6 +558,20 @@ public sealed class WindowsRegistrationService : IRegistrationService
             new RegistryOperation(ProgIdRoot + @"\DefaultIcon", null, icon, true),
             new RegistryOperation(ProgIdRoot + @"\shell\open\command", null, command, true),
             new RegistryOperation(RegisteredApplications, "ChromeSwitch", CapabilityReference, false),
+        ];
+    }
+
+    private static IReadOnlyList<RegistryOperation> BuildProtocolOperations(string executablePath)
+    {
+        var fullPath = Path.GetFullPath(executablePath);
+        var icon = $"\"{fullPath}\",0";
+        var command = $"\"{fullPath}\" --single-argument %1";
+        return
+        [
+            new RegistryOperation(CompanionProtocolRoot, null, "URL:ChromeSwitch Companion Protocol", false),
+            new RegistryOperation(CompanionProtocolRoot, "URL Protocol", string.Empty, false),
+            new RegistryOperation(CompanionProtocolRoot + @"\DefaultIcon", null, icon, true),
+            new RegistryOperation(CompanionProtocolRoot + @"\shell\open\command", null, command, true),
         ];
     }
 

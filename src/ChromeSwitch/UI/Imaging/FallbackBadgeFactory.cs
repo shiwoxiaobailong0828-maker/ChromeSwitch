@@ -9,7 +9,7 @@ namespace ChromeSwitch.UI.Imaging;
 
 internal static class FallbackBadgeFactory
 {
-    private static readonly Color[] Palette =
+    private static readonly Color[] LightPalette =
     [
         Color.FromRgb(219, 234, 254),
         Color.FromRgb(220, 252, 231),
@@ -19,10 +19,31 @@ internal static class FallbackBadgeFactory
         Color.FromRgb(204, 251, 241),
     ];
 
+    private static readonly Color[] DarkPalette =
+    [
+        Color.FromRgb(37, 99, 235),
+        Color.FromRgb(5, 150, 105),
+        Color.FromRgb(124, 58, 237),
+        Color.FromRgb(217, 119, 6),
+        Color.FromRgb(219, 39, 119),
+        Color.FromRgb(8, 145, 178),
+    ];
+
     internal static Color StableColor(string stableId)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(stableId));
-        return Palette[hash[0] % Palette.Length];
+        return LightPalette[hash[0] % LightPalette.Length];
+    }
+
+    internal static Color StableColor(string stableId, bool isDarkTheme)
+    {
+        if (!isDarkTheme)
+        {
+            return StableColor(stableId);
+        }
+
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(stableId));
+        return DarkPalette[hash[0] % DarkPalette.Length];
     }
 
     internal static string FirstTextElement(string? text)
@@ -36,24 +57,52 @@ internal static class FallbackBadgeFactory
         return string.IsNullOrEmpty(first) ? "?" : first;
     }
 
-    internal static ImageSource Create(string stableId, string displayName, int size = 64)
+    internal static ImageSource Create(
+        string stableId,
+        string displayName,
+        int size = 64,
+        double dpiScale = 1.0,
+        uint? preferredArgb = null,
+        bool isDarkTheme = false)
     {
-        var background = new SolidColorBrush(StableColor(stableId));
+        var effectiveScale = double.IsFinite(dpiScale) && dpiScale > 0 ? Math.Min(dpiScale, 4.0) : 1.0;
+        var pixelSize = Math.Max(16, (int)Math.Ceiling(size * effectiveScale));
+        Color bgColor;
+        if (preferredArgb.HasValue)
+        {
+            var argb = preferredArgb.Value;
+            bgColor = Color.FromRgb(
+                (byte)((argb >> 16) & 0xFF),
+                (byte)((argb >> 8) & 0xFF),
+                (byte)(argb & 0xFF));
+        }
+        else
+        {
+            bgColor = StableColor(stableId, isDarkTheme);
+        }
+
+        var luminance = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
+        var fgColor = luminance > 0.62
+            ? Color.FromRgb(15, 23, 42)
+            : Color.FromRgb(255, 255, 255);
+
+        var background = new SolidColorBrush(bgColor);
         background.Freeze();
-        var foreground = new SolidColorBrush(Color.FromRgb(31, 41, 55));
+        var foreground = new SolidColorBrush(fgColor);
         foreground.Freeze();
+        var dpi = 96.0 * effectiveScale;
         var text = new FormattedText(
             FirstTextElement(displayName),
             CultureInfo.GetCultureInfo("zh-CN"),
             FlowDirection.LeftToRight,
             new Typeface(
-                new FontFamily("Microsoft YaHei UI"),
+                new FontFamily("Segoe UI Variable Text, Microsoft YaHei UI"),
                 FontStyles.Normal,
                 FontWeights.SemiBold,
                 FontStretches.Normal),
-            size * 0.40,
+            size * 0.42,
             foreground,
-            96);
+            effectiveScale);
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
@@ -61,7 +110,7 @@ internal static class FallbackBadgeFactory
             context.DrawText(text, new Point((size - text.Width) / 2, (size - text.Height) / 2));
         }
 
-        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(pixelSize, pixelSize, dpi, dpi, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;

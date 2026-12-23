@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using ChromeSwitch.Core.Abstractions;
 using ChromeSwitch.Core.Models;
+using ChromeSwitch.Core.Services;
 using ChromeSwitch.UI.Services;
 
 namespace ChromeSwitch.UI.ViewModels;
@@ -28,11 +29,14 @@ internal sealed class PickerViewModel : ViewModelBase
     private readonly ILinkHandlingService _linkHandlingService;
     private readonly IClipboardService _clipboardService;
     private readonly IUserDialogService _dialogService;
-    private readonly IReadOnlyList<TargetItemViewModel> _visibleItems;
+    private readonly IReadOnlyList<TargetItemViewModel> _allItems;
+    private readonly bool _hasTrackingParameters;
     private int _state = (int)PickerState.Selecting;
     private TargetItemViewModel? _selectedItem;
     private bool _rememberHost;
     private bool _isOtherExpanded;
+    private bool _isSearchOpen;
+    private string _searchText = string.Empty;
 
     internal PickerViewModel(
         PickerSession session,
@@ -52,6 +56,9 @@ internal sealed class PickerViewModel : ViewModelBase
         CanRememberHost = canRememberHost;
         Host = session.Url.DisplayHost;
         DisplayUrl = ShortenUrl(session.Url.OriginalText);
+        PathPreview = BuildPathPreview(session.Url);
+        _hasTrackingParameters = UrlSanitizer.HasTrackingParameters(session.Url);
+
         ChromeItems = new ObservableCollection<TargetItemViewModel>(
             catalog.VisibleChromeProfiles.Select((profile, index) => new TargetItemViewModel(
                 new OpenTarget(OpenTargetKind.ChromeProfile, profile.ProfileId),
@@ -59,18 +66,39 @@ internal sealed class PickerViewModel : ViewModelBase
                 profile.Subtitle,
                 profile.AvatarFilePath,
                 null,
-                index + 1)));
+                index + 1,
+                profile.HighlightColorArgb,
+                supportsPrivate: true)));
         OtherItems = new ObservableCollection<TargetItemViewModel>(
             catalog.VisibleOtherBrowsers.Select((browser, index) => new TargetItemViewModel(
                 new OpenTarget(OpenTargetKind.OtherBrowser, browser.RegistrationId),
                 browser.DisplayName,
-                null,
-                null,
+                browser.Subtitle,
+                browser.AvatarFilePath,
                 browser.ExecutablePath,
-                ChromeItems.Count + index + 1)));
-        _visibleItems = ChromeItems.Concat(OtherItems).ToArray();
-        SelectedItem = ChromeItems.FirstOrDefault() ?? OtherItems.FirstOrDefault();
-        _isOtherExpanded = ChromeItems.Count == 0 && OtherItems.Count > 0;
+                ChromeItems.Count + index + 1,
+                browser.HighlightColorArgb,
+                supportsPrivate: BrowserIncognitoSupport.SupportsPrivateWindow(browser.ExecutablePath))));
+
+        _allItems = ChromeItems.Concat(OtherItems).ToArray();
+        DisplayedChromeItems = new ObservableCollection<TargetItemViewModel>(ChromeItems);
+        DisplayedOtherItems = new ObservableCollection<TargetItemViewModel>(OtherItems);
+
+        TargetItemViewModel? highlighted = null;
+        if (session.HighlightedTarget is not null)
+        {
+            highlighted = _allItems.FirstOrDefault(item =>
+                item.Target.Kind == session.HighlightedTarget.Kind &&
+                string.Equals(item.Target.Id, session.HighlightedTarget.Id, StringComparison.OrdinalIgnoreCase));
+        }
+
+        SelectedItem = highlighted ?? ChromeItems.FirstOrDefault() ?? OtherItems.FirstOrDefault();
+        _isOtherExpanded = (ChromeItems.Count == 0 && OtherItems.Count > 0) ||
+                           (highlighted is { IsChrome: false });
+        SourceAppBadge = string.IsNullOrWhiteSpace(session.SourceAppName)
+            ? string.Empty
+            : $"来自 {session.SourceAppName}";
+
         EmptyHint = session.Origin == PickerOrigin.ManagementPreview
             ? "没有可用账号或浏览器，请返回管理窗口调整。"
             : "没有可用账号或浏览器。请退出后双击 ChromeSwitch 进入管理。";
@@ -84,6 +112,11 @@ internal sealed class PickerViewModel : ViewModelBase
             messages.Insert(0, "已按 Shift 跳过本次自动分流，原规则未改变。");
         }
 
+        if (session.ForcedByProtocol)
+        {
+            messages.Insert(0, "由浏览器扩展唤起，请手动选择目标账号或浏览器。");
+        }
+
         Notice = string.Join(Environment.NewLine, messages);
     }
 
@@ -95,9 +128,23 @@ internal sealed class PickerViewModel : ViewModelBase
 
     public ObservableCollection<TargetItemViewModel> OtherItems { get; }
 
+    public ObservableCollection<TargetItemViewModel> DisplayedChromeItems { get; }
+
+    public ObservableCollection<TargetItemViewModel> DisplayedOtherItems { get; }
+
     public string Host { get; }
 
     public string DisplayUrl { get; }
+
+    public string PathPreview { get; }
+
+    public bool HasPathPreview => PathPreview.Length > 0;
+
+    public string SourceAppBadge { get; }
+
+    public bool HasSourceAppBadge => SourceAppBadge.Length > 0;
+
+    public bool ShowTrackingBadge => _hasTrackingParameters && Session.StripTrackingParameters;
 
     public string Notice { get; }
 
@@ -105,19 +152,21 @@ internal sealed class PickerViewModel : ViewModelBase
 
     public string EmptyHint { get; }
 
-    public bool HasTargets => _visibleItems.Count > 0;
+    public bool HasTargets => _allItems.Count > 0;
 
     public bool ShowEmptyState => !HasTargets;
 
-    public bool HasOtherItems => OtherItems.Count > 0;
+    public bool HasSearchEmptyState => HasTargets && DisplayedChromeItems.Count == 0 && DisplayedOtherItems.Count == 0;
 
-    public bool ShowExpandToggle => ChromeItems.Count > 0 && OtherItems.Count > 0;
+    public bool HasOtherItems => DisplayedOtherItems.Count > 0;
 
-    public bool ShowOtherItems => OtherItems.Count > 0 && IsOtherExpanded;
+    public bool ShowExpandToggle => !IsSearchOpen && DisplayedChromeItems.Count > 0 && DisplayedOtherItems.Count > 0;
+
+    public bool ShowOtherItems => DisplayedOtherItems.Count > 0 && (IsOtherExpanded || IsSearchOpen || DisplayedChromeItems.Count == 0);
 
     public string OtherToggleText => IsOtherExpanded
-        ? $"收起其他浏览器 ({OtherItems.Count}) ▲"
-        : $"其他浏览器 ({OtherItems.Count}) ▼";
+        ? $"收起其他浏览器 ({DisplayedOtherItems.Count}) ▲"
+        : $"其他浏览器 ({DisplayedOtherItems.Count}) ▼";
 
     public bool IsOtherExpanded
     {
@@ -132,11 +181,43 @@ internal sealed class PickerViewModel : ViewModelBase
         }
     }
 
+    public bool IsSearchOpen
+    {
+        get => _isSearchOpen;
+        set
+        {
+            if (SetProperty(ref _isSearchOpen, value))
+            {
+                Notify(nameof(ShowExpandToggle));
+                Notify(nameof(ShowOtherItems));
+                if (!value && _searchText.Length > 0)
+                {
+                    SearchText = string.Empty;
+                }
+            }
+        }
+    }
+
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (SetProperty(ref _searchText, value ?? string.Empty))
+            {
+                ApplySearchFilter();
+            }
+        }
+    }
+
     public string CancelText => IsPreview ? "返回管理" : "退出";
 
     public bool ShowEscBadge => !IsPreview;
 
     public bool CanIncognito => ChromeItems.Count > 0;
+
+    public bool CanPrivateSelected =>
+        SelectedItem is not null && (SelectedItem.IsChrome || SelectedItem.SupportsPrivate);
 
     public bool CanRememberHost { get; }
 
@@ -159,6 +240,8 @@ internal sealed class PickerViewModel : ViewModelBase
             {
                 value.IsSelected = true;
             }
+
+            Notify(nameof(CanPrivateSelected));
         }
     }
 
@@ -168,21 +251,43 @@ internal sealed class PickerViewModel : ViewModelBase
         set => SetProperty(ref _rememberHost, value);
     }
 
+    private IReadOnlyList<TargetItemViewModel> ActiveItems =>
+        DisplayedChromeItems.Concat(DisplayedOtherItems).ToArray();
+
+    internal void OpenSearch()
+    {
+        IsSearchOpen = true;
+    }
+
+    internal void CloseSearch()
+    {
+        IsSearchOpen = false;
+    }
+
+    internal void ToggleRememberHost()
+    {
+        if (CanRememberHost)
+        {
+            RememberHost = !RememberHost;
+        }
+    }
+
     internal void MoveSelection(int delta)
     {
-        if (State != PickerState.Selecting || _visibleItems.Count == 0)
+        var active = ActiveItems;
+        if (State != PickerState.Selecting || active.Count == 0)
         {
             return;
         }
 
-        var current = SelectedItem is null ? -1 : _visibleItems.ToList().IndexOf(SelectedItem);
-        var next = (current + delta) % _visibleItems.Count;
+        var current = SelectedItem is null ? -1 : active.ToList().IndexOf(SelectedItem);
+        var next = (current + delta) % active.Count;
         if (next < 0)
         {
-            next += _visibleItems.Count;
+            next += active.Count;
         }
 
-        SelectedItem = _visibleItems[next];
+        SelectedItem = active[next];
         if (SelectedItem is { IsChrome: false })
         {
             IsOtherExpanded = true;
@@ -193,9 +298,27 @@ internal sealed class PickerViewModel : ViewModelBase
 
     internal Task SelectNumberAsync(int number, bool incognito)
     {
-        return number < 1 || number > _visibleItems.Count
+        var active = ActiveItems;
+        return number < 1 || number > active.Count
             ? Task.CompletedTask
-            : SelectItemAsync(_visibleItems[number - 1], incognito);
+            : SelectItemAsync(active[number - 1], incognito);
+    }
+
+    internal Task SelectNumberWithPrivateAsync(int number, bool privateMode)
+    {
+        var active = ActiveItems;
+        if (number < 1 || number > active.Count)
+        {
+            return Task.CompletedTask;
+        }
+
+        var item = active[number - 1];
+        if (privateMode && !item.IsChrome && item.SupportsPrivate)
+        {
+            return SelectItemWithModeAsync(item, LaunchMode.Private);
+        }
+
+        return SelectItemAsync(item, privateMode);
     }
 
     internal Task OpenSelectedAsync()
@@ -211,10 +334,33 @@ internal sealed class PickerViewModel : ViewModelBase
         return target is null ? Task.CompletedTask : SelectItemAsync(target, true);
     }
 
-    internal async Task SelectItemAsync(TargetItemViewModel item, bool incognito)
+    internal Task OpenPrivateAsync()
+    {
+        if (SelectedItem is not null)
+        {
+            if (SelectedItem.IsChrome)
+            {
+                return SelectItemWithModeAsync(SelectedItem, LaunchMode.Incognito);
+            }
+
+            if (SelectedItem.SupportsPrivate)
+            {
+                return SelectItemWithModeAsync(SelectedItem, LaunchMode.Private);
+            }
+        }
+
+        return OpenIncognitoAsync();
+    }
+
+    internal Task SelectItemAsync(TargetItemViewModel item, bool incognito)
+    {
+        return SelectItemWithModeAsync(item, incognito ? LaunchMode.Incognito : LaunchMode.Normal);
+    }
+
+    internal async Task SelectItemWithModeAsync(TargetItemViewModel item, LaunchMode mode)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (incognito && !item.IsChrome)
+        if (mode == LaunchMode.Incognito && !item.IsChrome)
         {
             await WarnIncognitoUnsupported().ConfigureAwait(true);
             return;
@@ -231,8 +377,8 @@ internal sealed class PickerViewModel : ViewModelBase
             var result = await _linkHandlingService.CompleteSelectionAsync(
                 Session,
                 item.Target,
-                !incognito && RememberHost && CanRememberHost,
-                incognito ? LaunchMode.Incognito : LaunchMode.Normal,
+                mode == LaunchMode.Normal && RememberHost && CanRememberHost,
+                mode,
                 CancellationToken.None).ConfigureAwait(true);
             if (result.IsSuccess)
             {
@@ -264,7 +410,8 @@ internal sealed class PickerViewModel : ViewModelBase
             return;
         }
 
-        var result = _clipboardService.Copy(Session.Url.OriginalText);
+        var copyUrl = UrlSanitizer.ApplyIfNeeded(Session.Url, Session.StripTrackingParameters).OriginalText;
+        var result = _clipboardService.Copy(copyUrl);
         if (result.IsSuccess)
         {
             Complete(rulesChanged: false);
@@ -291,15 +438,57 @@ internal sealed class PickerViewModel : ViewModelBase
 
     internal void ClearResources()
     {
-        foreach (var item in _visibleItems)
+        foreach (var item in _allItems)
         {
             item.Image = null;
         }
 
         ChromeItems.Clear();
         OtherItems.Clear();
+        DisplayedChromeItems.Clear();
+        DisplayedOtherItems.Clear();
         SelectedItem = null;
         Finished = null;
+    }
+
+    private void ApplySearchFilter()
+    {
+        var query = _searchText.Trim();
+        bool Matches(TargetItemViewModel item) =>
+            query.Length == 0 ||
+            item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            (item.Subtitle?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            item.Id.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+        var matchedChrome = ChromeItems.Where(Matches).ToArray();
+        var matchedOther = OtherItems.Where(Matches).ToArray();
+
+        DisplayedChromeItems.Clear();
+        DisplayedOtherItems.Clear();
+        var number = 1;
+        foreach (var item in matchedChrome)
+        {
+            item.Number = number++;
+            DisplayedChromeItems.Add(item);
+        }
+
+        foreach (var item in matchedOther)
+        {
+            item.Number = number++;
+            DisplayedOtherItems.Add(item);
+        }
+
+        var active = ActiveItems;
+        if (SelectedItem is null || !active.Contains(SelectedItem))
+        {
+            SelectedItem = active.FirstOrDefault();
+        }
+
+        Notify(nameof(HasSearchEmptyState));
+        Notify(nameof(HasOtherItems));
+        Notify(nameof(ShowExpandToggle));
+        Notify(nameof(ShowOtherItems));
+        Notify(nameof(OtherToggleText));
     }
 
     private bool BeginSubmit()
@@ -352,6 +541,20 @@ internal sealed class PickerViewModel : ViewModelBase
                code.StartsWith("LOCK_", StringComparison.Ordinal) ||
                code.StartsWith("CONFIG_", StringComparison.Ordinal) ||
                code is "URL_HOST" or "RULE_TARGET" or "RULE_INVALID";
+    }
+
+    private static string BuildPathPreview(ValidatedUrl url)
+    {
+        var uri = url.ParsedUri;
+        var pathAndQuery = uri.PathAndQuery;
+        if (string.IsNullOrEmpty(pathAndQuery) || pathAndQuery == "/")
+        {
+            return string.Empty;
+        }
+
+        return pathAndQuery.Length <= 88
+            ? pathAndQuery
+            : pathAndQuery[..56] + "…" + pathAndQuery[^28..];
     }
 
     private static string ShortenUrl(string original)

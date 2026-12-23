@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ChromeSwitch.Core.Abstractions;
 using ChromeSwitch.Core.Models;
+using ChromeSwitch.Core.Services;
 
 namespace ChromeSwitch.Core.Persistence;
 
@@ -94,6 +95,24 @@ internal sealed class JsonContractSerializer
     internal OperationResult<string> NormalizeHost(string? hostText)
     {
         return _hostNameNormalizer.NormalizeRuleHost(hostText);
+    }
+
+    internal OperationResult<(string Host, string? PathPrefix)> NormalizePattern(string? patternText)
+    {
+        if (_hostNameNormalizer is HostNameNormalizer extended)
+        {
+            return extended.NormalizeRulePattern(patternText);
+        }
+
+        var host = _hostNameNormalizer.NormalizeRuleHost(patternText);
+        return host.IsSuccess
+            ? OperationResult<(string Host, string? PathPrefix)>.Success((host.Value!, null))
+            : OperationResult<(string Host, string? PathPrefix)>.Failure(host.Error!);
+    }
+
+    internal static string BuildPatternKey(string host, string? pathPrefix)
+    {
+        return string.IsNullOrEmpty(pathPrefix) ? host : $"{host}{pathPrefix}";
     }
 
     internal ConfigDocument ReadConfig(string path)
@@ -228,7 +247,7 @@ internal sealed class JsonContractSerializer
     {
         EnsureRuleShape(document.Root);
         var entries = document.Entries;
-        var matchingIndices = GetMatchingIndices(document.EntryHosts, rule.Host);
+        var matchingIndices = GetMatchingIndices(document.EntryHosts, rule.Pattern);
         var replacement = CreateUpsertReplacement(entries, matchingIndices, rule);
         foreach (var index in matchingIndices.OrderByDescending(index => index))
         {
@@ -271,6 +290,15 @@ internal sealed class JsonContractSerializer
         }
 
         replacement["host"] = rule.Host;
+        if (rule.PathPrefix is null)
+        {
+            replacement.Remove("pathPrefix");
+        }
+        else
+        {
+            replacement["pathPrefix"] = rule.PathPrefix;
+        }
+
         if (replacement["target"] is not JsonObject target)
         {
             target = new JsonObject();
@@ -284,24 +312,85 @@ internal sealed class JsonContractSerializer
         return replacement;
     }
 
+    internal JsonObject MergeTheme(ConfigDocument document, string? theme)
+    {
+        EnsureConfigShape(document.Root);
+        var normalized = AppConfig.NormalizeTheme(theme);
+        if (normalized is null)
+        {
+            document.Root.Remove("theme");
+        }
+        else
+        {
+            document.Root["theme"] = normalized;
+        }
+
+        return document.Root;
+    }
+
+    internal JsonObject MergeStripTracking(ConfigDocument document, bool enabled)
+    {
+        EnsureConfigShape(document.Root);
+        document.Root["stripTrackingParameters"] = enabled;
+        return document.Root;
+    }
+
+    internal JsonObject MergeAutoSave(ConfigDocument document, bool enabled)
+    {
+        EnsureConfigShape(document.Root);
+        document.Root["autoSavePreferences"] = enabled;
+        return document.Root;
+    }
+
+    internal JsonObject MergeSourceAppRules(ConfigDocument document, IReadOnlyList<SourceAppRule> rules)
+    {
+        EnsureConfigShape(document.Root);
+        var array = new JsonArray();
+        foreach (var rule in rules)
+        {
+            array.Add(new JsonObject
+            {
+                ["processName"] = rule.ProcessName,
+                ["action"] = rule.Action == SourceAppAction.Silent ? "silent" : "highlight",
+                ["target"] = new JsonObject
+                {
+                    ["kind"] = rule.Target.Kind == OpenTargetKind.ChromeProfile
+                        ? "chromeProfile"
+                        : "otherBrowser",
+                    ["id"] = rule.Target.Id,
+                },
+            });
+        }
+
+        document.Root["sourceAppRules"] = array;
+        return document.Root;
+    }
+
     internal RuleWriteDocument MergeRename(
         RuleDocument document,
         string originalHost,
         string newHost,
         OpenTarget target)
     {
-        if (originalHost == newHost)
+        return MergeRenamePattern(document, originalHost, new DomainRule(newHost, target));
+    }
+
+    internal RuleWriteDocument MergeRenamePattern(
+        RuleDocument document,
+        string originalPattern,
+        DomainRule newRule)
+    {
+        if (originalPattern == newRule.Pattern)
         {
-            return MergeUpsert(document, new DomainRule(newHost, target));
+            return MergeUpsert(document, newRule);
         }
 
         EnsureRuleShape(document.Root);
         var entries = document.Entries;
-        var oldIndices = GetMatchingIndices(document.EntryHosts, originalHost);
-        var newIndices = GetMatchingIndices(document.EntryHosts, newHost);
+        var oldIndices = GetMatchingIndices(document.EntryHosts, originalPattern);
+        var newIndices = GetMatchingIndices(document.EntryHosts, newRule.Pattern);
         var sourceIndices = newIndices.Count > 0 ? newIndices : oldIndices;
-        var rule = new DomainRule(newHost, target);
-        var replacement = CreateUpsertReplacement(entries, sourceIndices, rule);
+        var replacement = CreateUpsertReplacement(entries, sourceIndices, newRule);
         var insertionIndex = sourceIndices.Count > 0 ? sourceIndices[0] : entries.Count;
         var removed = oldIndices.Concat(newIndices).Distinct().OrderByDescending(index => index).ToArray();
         foreach (var index in removed)
@@ -348,7 +437,11 @@ internal sealed class JsonContractSerializer
                     root,
                     "schemaVersion",
                     "chromeProfiles",
-                    "otherBrowsers"))
+                    "otherBrowsers",
+                    "theme",
+                    "stripTrackingParameters",
+                    "autoSavePreferences",
+                    "sourceAppRules"))
             {
                 return ConfigFailure(
                     fileName,
@@ -383,6 +476,28 @@ internal sealed class JsonContractSerializer
                 return ConfigFailure(other.Error, exists);
             }
 
+            var extraWarnings = new List<UserError>();
+            string? theme = null;
+            if (root.TryGetProperty("theme", out var themeElement))
+            {
+                if (themeElement.ValueKind == JsonValueKind.String)
+                {
+                    theme = AppConfig.NormalizeTheme(themeElement.GetString());
+                    if (theme is null)
+                    {
+                        extraWarnings.Add(JsonError(fileName, "CONFIG_THEME", "theme 取值无效，已忽略。"));
+                    }
+                }
+                else if (themeElement.ValueKind != JsonValueKind.Null)
+                {
+                    extraWarnings.Add(JsonError(fileName, "CONFIG_THEME", "theme 必须是字符串，已忽略。"));
+                }
+            }
+
+            var stripTracking = ReadOptionalBool(root, "stripTrackingParameters", fileName, extraWarnings);
+            var autoSave = ReadOptionalBool(root, "autoSavePreferences", fileName, extraWarnings);
+            var sourceAppRules = ReadSourceAppRules(root, fileName, extraWarnings);
+
             if (JsonNode.Parse(bytes) is not JsonObject nodeRoot)
             {
                 return ConfigFailure(fileName, "JSON_ROOT", "根节点必须是对象。", exists);
@@ -390,8 +505,12 @@ internal sealed class JsonContractSerializer
 
             var config = new AppConfig(
                 new ChromeDisplayPreferences(chrome.Order, chrome.Hidden),
-                new OtherBrowserDisplayPreferences(other.Order, other.Hidden));
-            var warnings = chrome.Warnings.Concat(other.Warnings).ToArray();
+                new OtherBrowserDisplayPreferences(other.Order, other.Hidden),
+                theme,
+                stripTracking,
+                autoSave,
+                sourceAppRules);
+            var warnings = chrome.Warnings.Concat(other.Warnings).Concat(extraWarnings).ToArray();
             return new ConfigDocument(
                 nodeRoot,
                 ConfigReadResult.Success(config, warnings),
@@ -407,7 +526,7 @@ internal sealed class JsonContractSerializer
         }
     }
 
-    private RuleDocument ParseRules(
+    internal RuleDocument ParseRules(
         byte[] bytes,
         string fileName,
         bool exists)
@@ -511,7 +630,7 @@ internal sealed class JsonContractSerializer
             }
 
             var validRules = candidates
-                .Where(candidate => !conflictingHosts.Contains(candidate.Rule.Host))
+                .Where(candidate => !conflictingHosts.Contains(candidate.Rule.Pattern))
                 .Select(candidate => candidate.Rule)
                 .ToList();
 
@@ -541,10 +660,9 @@ internal sealed class JsonContractSerializer
         List<RuleIssue> issues,
         List<string?> entryHosts)
     {
-        string? normalizedHost = null;
         entryHosts.Add(null);
         if (item.ValueKind != JsonValueKind.Object ||
-            HasDuplicateKnown(item, "host", "target"))
+            HasDuplicateKnown(item, "host", "pathPrefix", "target"))
         {
             issues.Add(InvalidRule(fileName, index, "规则项结构或已知属性重复。"));
             return;
@@ -557,15 +675,49 @@ internal sealed class JsonContractSerializer
             return;
         }
 
-        var host = _hostNameNormalizer.NormalizeRuleHost(hostElement.GetString());
+        var rawHost = hostElement.GetString();
+        OperationResult<string> host;
+        if (rawHost is not null && rawHost.StartsWith("*.", StringComparison.Ordinal))
+        {
+            var pattern = NormalizePattern(rawHost);
+            host = pattern.IsSuccess && pattern.Value.PathPrefix is null
+                ? OperationResult<string>.Success(pattern.Value.Host)
+                : OperationResult<string>.Failure(pattern.Error ?? new UserError("URL_HOST", "规则项主机名无效。"));
+        }
+        else
+        {
+            host = _hostNameNormalizer.NormalizeRuleHost(rawHost);
+        }
+
         if (!host.IsSuccess)
         {
             issues.Add(InvalidRule(fileName, index, "规则项主机名无效。"));
             return;
         }
 
-        normalizedHost = host.Value!;
-        entryHosts[index] = normalizedHost;
+        string? normalizedPath = null;
+        if (item.TryGetProperty("pathPrefix", out var pathElement) &&
+            pathElement.ValueKind != JsonValueKind.Null)
+        {
+            if (pathElement.ValueKind != JsonValueKind.String)
+            {
+                issues.Add(InvalidRule(fileName, index, "pathPrefix 必须是字符串。"));
+                return;
+            }
+
+            var pathResult = HostNameNormalizer.NormalizePathPrefix(pathElement.GetString());
+            if (!pathResult.IsSuccess)
+            {
+                issues.Add(InvalidRule(fileName, index, "pathPrefix 格式无效。"));
+                return;
+            }
+
+            normalizedPath = pathResult.Value;
+        }
+
+        var normalizedHost = host.Value!;
+        var patternKey = BuildPatternKey(normalizedHost, normalizedPath);
+        entryHosts[index] = patternKey;
         if (!item.TryGetProperty("target", out var targetElement) ||
             targetElement.ValueKind != JsonValueKind.Object ||
             HasDuplicateKnown(targetElement, "kind", "id"))
@@ -601,7 +753,98 @@ internal sealed class JsonContractSerializer
             index,
             new DomainRule(
                 normalizedHost,
-                new OpenTarget(kind.Value, id!))));
+                new OpenTarget(kind.Value, id!),
+                normalizedPath)));
+    }
+
+    private static bool ReadOptionalBool(
+        JsonElement root,
+        string propertyName,
+        string fileName,
+        List<UserError> warnings)
+    {
+        if (!root.TryGetProperty(propertyName, out var element))
+        {
+            return false;
+        }
+
+        if (element.ValueKind == JsonValueKind.True)
+        {
+            return true;
+        }
+
+        if (element.ValueKind == JsonValueKind.False || element.ValueKind == JsonValueKind.Null)
+        {
+            return false;
+        }
+
+        warnings.Add(JsonError(fileName, "CONFIG_TYPE", $"{propertyName} 必须是布尔值，已按默认值处理。"));
+        return false;
+    }
+
+    private static List<SourceAppRule> ReadSourceAppRules(
+        JsonElement root,
+        string fileName,
+        List<UserError> warnings)
+    {
+        var result = new List<SourceAppRule>();
+        if (!root.TryGetProperty("sourceAppRules", out var array))
+        {
+            return result;
+        }
+
+        if (array.ValueKind != JsonValueKind.Array)
+        {
+            warnings.Add(JsonError(fileName, "CONFIG_SOURCE_APPS", "sourceAppRules 必须是数组，已忽略。"));
+            return result;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object ||
+                !item.TryGetProperty("processName", out var procEl) ||
+                procEl.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("target", out var targetEl) ||
+                targetEl.ValueKind != JsonValueKind.Object ||
+                !targetEl.TryGetProperty("kind", out var kindEl) ||
+                kindEl.ValueKind != JsonValueKind.String ||
+                !targetEl.TryGetProperty("id", out var idEl) ||
+                idEl.ValueKind != JsonValueKind.String)
+            {
+                warnings.Add(JsonError(fileName, "CONFIG_SOURCE_APPS", "sourceAppRules 中存在无效条目，已跳过。"));
+                continue;
+            }
+
+            var processName = Path.GetFileNameWithoutExtension(procEl.GetString()?.Trim() ?? string.Empty);
+            var kind = kindEl.GetString() switch
+            {
+                "chromeProfile" => OpenTargetKind.ChromeProfile,
+                "otherBrowser" => OpenTargetKind.OtherBrowser,
+                _ => (OpenTargetKind?)null,
+            };
+            var id = idEl.GetString();
+            if (string.IsNullOrWhiteSpace(processName) ||
+                kind is null ||
+                !TargetIdValidator.IsValid(id) ||
+                !seen.Add(processName))
+            {
+                warnings.Add(JsonError(fileName, "CONFIG_SOURCE_APPS", "sourceAppRules 中存在重复或非法条目，已跳过。"));
+                continue;
+            }
+
+            var action = SourceAppAction.Highlight;
+            if (item.TryGetProperty("action", out var actionEl) && actionEl.ValueKind == JsonValueKind.String)
+            {
+                action = string.Equals(actionEl.GetString(), "silent", StringComparison.OrdinalIgnoreCase)
+                    ? SourceAppAction.Silent
+                    : SourceAppAction.Highlight;
+            }
+
+            result.Add(new SourceAppRule(processName, new OpenTarget(kind.Value, id!), action));
+        }
+
+        return result;
     }
 
     private static PreferenceReadResult ReadPreferences(

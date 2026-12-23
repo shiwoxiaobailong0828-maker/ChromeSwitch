@@ -4,16 +4,84 @@ namespace ChromeSwitch.Core.Models;
 
 public sealed record ChromeInstallation(string ExecutablePath);
 
-public sealed record ChromeProfile(
-    string ProfileId,
-    string DisplayName,
-    string? Subtitle,
-    string? AvatarFilePath);
+public sealed record ChromeProfile
+{
+    public ChromeProfile(
+        string profileId,
+        string displayName,
+        string? subtitle,
+        string? avatarFilePath)
+        : this(profileId, displayName, subtitle, avatarFilePath, null)
+    {
+    }
 
-public sealed record OtherBrowser(
-    string RegistrationId,
-    string DisplayName,
-    string ExecutablePath);
+    public ChromeProfile(
+        string profileId,
+        string displayName,
+        string? subtitle,
+        string? avatarFilePath,
+        uint? highlightColorArgb)
+    {
+        ProfileId = profileId;
+        DisplayName = displayName;
+        Subtitle = subtitle;
+        AvatarFilePath = avatarFilePath;
+        HighlightColorArgb = highlightColorArgb;
+    }
+
+    public string ProfileId { get; }
+
+    public string DisplayName { get; }
+
+    public string? Subtitle { get; }
+
+    public string? AvatarFilePath { get; }
+
+    public uint? HighlightColorArgb { get; }
+}
+
+public sealed record OtherBrowser
+{
+    public OtherBrowser(
+        string registrationId,
+        string displayName,
+        string executablePath)
+        : this(registrationId, displayName, executablePath, null, null, null, null)
+    {
+    }
+
+    public OtherBrowser(
+        string registrationId,
+        string displayName,
+        string executablePath,
+        string? profileDirectory,
+        string? subtitle,
+        string? avatarFilePath,
+        uint? highlightColorArgb)
+    {
+        RegistrationId = registrationId;
+        DisplayName = displayName;
+        ExecutablePath = executablePath;
+        ProfileDirectory = profileDirectory;
+        Subtitle = subtitle;
+        AvatarFilePath = avatarFilePath;
+        HighlightColorArgb = highlightColorArgb;
+    }
+
+    public string RegistrationId { get; }
+
+    public string DisplayName { get; }
+
+    public string ExecutablePath { get; }
+
+    public string? ProfileDirectory { get; }
+
+    public string? Subtitle { get; }
+
+    public string? AvatarFilePath { get; }
+
+    public uint? HighlightColorArgb { get; }
+}
 
 public sealed record CatalogSnapshot
 {
