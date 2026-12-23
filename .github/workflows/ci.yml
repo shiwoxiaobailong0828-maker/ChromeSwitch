@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ 'feat/**' ]
+
+jobs:
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Pin .NET 10 SDK
+        shell: pwsh
+        run: |
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
+          dotnet --version
+
+      - name: Run full test suite (including WPF STA and architecture checks)
+        shell: pwsh
+        run: dotnet test ChromeSwitch.sln --configuration Release --verbosity normal

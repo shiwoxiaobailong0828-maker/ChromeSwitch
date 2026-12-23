@@ -43,9 +43,16 @@ internal sealed class PickerDialogService : IPickerDialogService
             _linkHandlingService,
             _clipboardService,
             _dialogService);
+        var isDark = Styles.ThemeManager.IsDarkTheme;
         foreach (var item in viewModel.ChromeItems.Concat(viewModel.OtherItems))
         {
-            item.Image = FallbackBadgeFactory.Create(item.Id, item.DisplayName);
+            item.Image = FallbackBadgeFactory.Create(
+                item.Id,
+                item.DisplayName,
+                size: 64,
+                dpiScale: 1.0,
+                preferredArgb: item.HighlightColorArgb,
+                isDarkTheme: isDark);
         }
 
         var window = new PickerWindow(viewModel, _iconExtractor);

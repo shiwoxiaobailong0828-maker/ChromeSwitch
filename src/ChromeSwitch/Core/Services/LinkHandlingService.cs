@@ -63,7 +63,17 @@ public sealed class LinkHandlingService : ILinkHandlingService
                 : resolved.Error!);
         }
 
-        var request = new LaunchRequest(resolved.Value!, session.Url, mode);
+        if (mode == LaunchMode.Private &&
+            target.Kind == OpenTargetKind.OtherBrowser &&
+            !BrowserIncognitoSupport.SupportsPrivateWindow(resolved.Value!.ExecutablePath))
+        {
+            return Failure(new UserError(
+                "LAUNCH_MODE",
+                "当前浏览器不支持无痕/隐私启动参数，本次未启动浏览器。"));
+        }
+
+        var launchUrl = UrlSanitizer.ApplyIfNeeded(session.Url, session.StripTrackingParameters);
+        var request = new LaunchRequest(resolved.Value!, launchUrl, mode);
         var launched = _browserLauncher.Launch(request);
         if (!launched.IsSuccess)
         {

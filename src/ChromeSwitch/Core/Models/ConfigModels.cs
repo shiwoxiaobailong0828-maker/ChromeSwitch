@@ -1,5 +1,16 @@
 namespace ChromeSwitch.Core.Models;
 
+public enum SourceAppAction
+{
+    Highlight,
+    Silent,
+}
+
+public sealed record SourceAppRule(
+    string ProcessName,
+    OpenTarget Target,
+    SourceAppAction Action = SourceAppAction.Highlight);
+
 public sealed record ChromeDisplayPreferences
 {
     public ChromeDisplayPreferences(
@@ -34,11 +45,60 @@ public sealed record OtherBrowserDisplayPreferences
     public IReadOnlyList<string> Hidden { get; }
 }
 
-public sealed record AppConfig(
-    ChromeDisplayPreferences ChromeProfiles,
-    OtherBrowserDisplayPreferences OtherBrowsers)
+public sealed record AppConfig
 {
+    public AppConfig(
+        ChromeDisplayPreferences chromeProfiles,
+        OtherBrowserDisplayPreferences otherBrowsers)
+        : this(chromeProfiles, otherBrowsers, null, false, false, [])
+    {
+    }
+
+    public AppConfig(
+        ChromeDisplayPreferences chromeProfiles,
+        OtherBrowserDisplayPreferences otherBrowsers,
+        string? theme,
+        bool stripTrackingParameters,
+        bool autoSavePreferences,
+        IEnumerable<SourceAppRule>? sourceAppRules)
+    {
+        ChromeProfiles = chromeProfiles ?? throw new ArgumentNullException(nameof(chromeProfiles));
+        OtherBrowsers = otherBrowsers ?? throw new ArgumentNullException(nameof(otherBrowsers));
+        Theme = NormalizeTheme(theme);
+        StripTrackingParameters = stripTrackingParameters;
+        AutoSavePreferences = autoSavePreferences;
+        SourceAppRules = ModelCollections.Freeze(sourceAppRules ?? []);
+    }
+
     public static AppConfig Empty { get; } = new(
         ChromeDisplayPreferences.Empty,
         OtherBrowserDisplayPreferences.Empty);
+
+    public ChromeDisplayPreferences ChromeProfiles { get; }
+
+    public OtherBrowserDisplayPreferences OtherBrowsers { get; }
+
+    public string? Theme { get; }
+
+    public bool StripTrackingParameters { get; }
+
+    public bool AutoSavePreferences { get; }
+
+    public IReadOnlyList<SourceAppRule> SourceAppRules { get; }
+
+    internal static string? NormalizeTheme(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "dark" => "dark",
+            "light" => "light",
+            "system" => "system",
+            _ => null,
+        };
+    }
 }

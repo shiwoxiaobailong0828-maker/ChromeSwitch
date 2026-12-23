@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "ChromeSwitch 换号助手",
+  "version": "1.2.0",
+  "description": "一键将当前网页或链接唤起至 ChromeSwitch 选号弹窗，在 Chrome 多账号与其他浏览器之间极速切换。纯离线、零遥测。",
+  "permissions": [
+    "activeTab",
+    "contextMenus"
+  ],
+  "action": {
+    "default_title": "用 ChromeSwitch 换号打开",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    body {
+      width: 248px;
+      margin: 0;
+      padding: 12px;
+      background: #1B1D24;
+      color: #F3F4F6;
+      font-family: "Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif;
+    }
+    .title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .host {
+      font-size: 11.5px;
+      color: #9CA3AF;
+      background: #252833;
+      border: 1px solid #2F3545;
+      border-radius: 6px;
+      padding: 5px 8px;
+      margin: 8px 0 10px 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    button {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #3B82F6;
+      background: #3B82F6;
+      color: #FFFFFF;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #60A5FA; border-color: #60A5FA; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    .hint { font-size: 11px; color: #6B7280; margin-top: 8px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="title">ChromeSwitch 换号助手</div>
+  <div id="host" class="host">读取当前标签页...</div>
+  <button id="open-btn" disabled>换个账号 / 浏览器打开</button>
+  <div class="hint">仅调用本地 chromeswitch:// 协议弹出选号窗；纯离线、零上传。</div>
+  <script src="popup.js"></script>
+</body>
+</html>

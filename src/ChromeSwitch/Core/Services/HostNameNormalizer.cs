@@ -90,6 +90,149 @@ public sealed class HostNameNormalizer : IHostNameNormalizer
         }
     }
 
+    public OperationResult<(string Host, string? PathPrefix)> NormalizeRulePattern(string? patternText)
+    {
+        if (string.IsNullOrWhiteSpace(patternText))
+        {
+            return PatternFailure("规则不能为空。");
+        }
+
+        var trimmed = patternText.Trim();
+        if (trimmed.Any(IsInvalidControlOrWhitespace))
+        {
+            return PatternFailure("规则不能包含空白或控制字符。");
+        }
+
+        if (trimmed.Contains("://", StringComparison.Ordinal))
+        {
+            return PatternFailure("规则只需填写主机名（可含 *. 通配符和 /路径前缀），不要包含 http:// 或 https://。");
+        }
+
+        if (trimmed.Contains('?', StringComparison.Ordinal) ||
+            trimmed.Contains('#', StringComparison.Ordinal) ||
+            trimmed.Contains('\\', StringComparison.Ordinal))
+        {
+            return PatternFailure("规则不能包含查询参数、锚点或反斜杠。");
+        }
+
+        string hostPart;
+        string? rawPath = null;
+        var slashIndex = trimmed.IndexOf('/', StringComparison.Ordinal);
+        if (slashIndex >= 0)
+        {
+            hostPart = trimmed[..slashIndex];
+            rawPath = trimmed[slashIndex..];
+        }
+        else
+        {
+            hostPart = trimmed;
+        }
+
+        OperationResult<string> normalizedHost;
+        if (hostPart.StartsWith("*.", StringComparison.Ordinal))
+        {
+            var baseHost = hostPart[2..];
+            if (baseHost.Length == 0 ||
+                baseHost.Contains('*', StringComparison.Ordinal) ||
+                IsNumericAddressCandidate(baseHost) ||
+                baseHost.Contains(':', StringComparison.Ordinal))
+            {
+                return PatternFailure("通配符规则只支持 *.domain.com 格式的域名。");
+            }
+
+            var inner = NormalizeDomain(baseHost);
+            normalizedHost = inner.IsSuccess
+                ? OperationResult<string>.Success("*." + inner.Value!)
+                : inner;
+        }
+        else if (hostPart.Contains('*', StringComparison.Ordinal))
+        {
+            return PatternFailure("通配符只允许写在最左侧，例如 *.company.com。");
+        }
+        else
+        {
+            normalizedHost = NormalizeRuleHost(hostPart);
+        }
+
+        if (!normalizedHost.IsSuccess)
+        {
+            return PatternFailure(normalizedHost.Error!.UserMessage);
+        }
+
+        string? normalizedPath = null;
+        if (rawPath is not null)
+        {
+            var pathResult = NormalizePathPrefix(rawPath);
+            if (!pathResult.IsSuccess)
+            {
+                return PatternFailure(pathResult.Error!.UserMessage);
+            }
+
+            normalizedPath = pathResult.Value;
+        }
+
+        return OperationResult<(string Host, string? PathPrefix)>.Success(
+            (normalizedHost.Value!, normalizedPath));
+    }
+
+    public static OperationResult<string?> NormalizePathPrefix(string? rawPath)
+    {
+        if (string.IsNullOrEmpty(rawPath))
+        {
+            return OperationResult<string?>.Success(null);
+        }
+
+        var path = rawPath.Trim();
+        if (path.Any(IsInvalidControlOrWhitespace) ||
+            path.Contains('\\', StringComparison.Ordinal) ||
+            path.Contains('?', StringComparison.Ordinal) ||
+            path.Contains('#', StringComparison.Ordinal))
+        {
+            return OperationResult<string?>.Failure(new UserError("URL_PATH", "路径前缀不能包含空白、控制字符、查询或锚点。"));
+        }
+
+        if (!path.StartsWith("/", StringComparison.Ordinal))
+        {
+            path = "/" + path;
+        }
+
+        if (path.EndsWith("/*", StringComparison.Ordinal))
+        {
+            path = path[..^1];
+        }
+        else if (path.EndsWith("*", StringComparison.Ordinal))
+        {
+            path = path[..^1];
+        }
+
+        if (path.Contains('*', StringComparison.Ordinal))
+        {
+            return OperationResult<string?>.Failure(new UserError("URL_PATH", "路径通配符 * 只允许写在末尾，例如 /org/*。"));
+        }
+
+        while (path.Contains("//", StringComparison.Ordinal))
+        {
+            path = path.Replace("//", "/", StringComparison.Ordinal);
+        }
+
+        if (path.Length > 1 && path.EndsWith("/", StringComparison.Ordinal))
+        {
+            path = path.TrimEnd('/');
+        }
+
+        if (path is "/")
+        {
+            return OperationResult<string?>.Success(null);
+        }
+
+        if (path.Length > 256 || path.Split('/').Any(segment => segment is "." or ".."))
+        {
+            return OperationResult<string?>.Failure(new UserError("URL_PATH", "路径前缀过长或包含非法跳转段（. 或 ..）。"));
+        }
+
+        return OperationResult<string?>.Success(path);
+    }
+
     private static OperationResult<string> NormalizeIPv4FromOriginal(
         Uri uri,
         string normalizedUriHost)
@@ -260,6 +403,12 @@ public sealed class HostNameNormalizer : IHostNameNormalizer
     private static OperationResult<string> Failure(string message)
     {
         return OperationResult<string>.Failure(
+            new UserError("URL_HOST", message));
+    }
+
+    private static OperationResult<(string Host, string? PathPrefix)> PatternFailure(string message)
+    {
+        return OperationResult<(string Host, string? PathPrefix)>.Failure(
             new UserError("URL_HOST", message));
     }
 }

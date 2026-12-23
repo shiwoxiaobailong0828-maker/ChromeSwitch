@@ -10,6 +10,11 @@ internal enum PickerInputKind
     MovePrevious,
     Accept,
     Cancel,
+    ToggleRemember,
+    OpenIncognito,
+    CopyUrl,
+    ToggleOther,
+    OpenSearch,
 }
 
 internal sealed record PickerInputAction(
@@ -25,6 +30,29 @@ internal static class PickerInputController
         if (number > 0)
         {
             return new PickerInputAction(PickerInputKind.Number, number, controlPressed);
+        }
+
+        if (controlPressed && key == Key.F)
+        {
+            return new PickerInputAction(PickerInputKind.OpenSearch);
+        }
+
+        if (!controlPressed && !shiftPressed)
+        {
+            switch (key)
+            {
+                case Key.R:
+                    return new PickerInputAction(PickerInputKind.ToggleRemember);
+                case Key.I:
+                    return new PickerInputAction(PickerInputKind.OpenIncognito);
+                case Key.C:
+                    return new PickerInputAction(PickerInputKind.CopyUrl);
+                case Key.Space:
+                    return new PickerInputAction(PickerInputKind.ToggleOther);
+                case Key.OemQuestion:
+                case Key.Divide:
+                    return new PickerInputAction(PickerInputKind.OpenSearch);
+            }
         }
 
         return key switch

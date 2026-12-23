@@ -41,7 +41,7 @@ internal sealed class AvatarImageLoader
                 return null;
             }
 
-            using var stream = _fileSystem.OpenRead(fullPath, FileShare.Read);
+            using var stream = _fileSystem.OpenRead(fullPath, FileShare.ReadWrite | FileShare.Delete);
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;

@@ -78,9 +78,28 @@ public sealed class BrowserLauncher : IBrowserLauncher
             {
                 startInfo.ArgumentList.Add(
                     $"--profile-directory={request.Target.Target.Id}");
-                if (request.Mode == LaunchMode.Incognito)
+                if (request.Mode is LaunchMode.Incognito or LaunchMode.Private)
                 {
                     startInfo.ArgumentList.Add("--incognito");
+                }
+            }
+            else
+            {
+                if (!string.IsNullOrWhiteSpace(request.Target.ProfileDirectory) &&
+                    TargetIdValidator.IsValid(request.Target.ProfileDirectory))
+                {
+                    startInfo.ArgumentList.Add(
+                        $"--profile-directory={request.Target.ProfileDirectory}");
+                }
+
+                if (request.Mode == LaunchMode.Private)
+                {
+                    if (!BrowserIncognitoSupport.TryGetPrivateSwitch(executablePath, out var privateSwitch))
+                    {
+                        return Failure("LAUNCH_MODE", "当前浏览器不支持无痕/隐私启动参数。");
+                    }
+
+                    startInfo.ArgumentList.Add(privateSwitch);
                 }
             }
 

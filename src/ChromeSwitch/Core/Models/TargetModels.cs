@@ -10,13 +10,36 @@ public enum LaunchMode
 {
     Normal,
     Incognito,
+    Private,
 }
 
 public sealed record OpenTarget(OpenTargetKind Kind, string Id);
 
-public sealed record ResolvedLaunchTarget(
-    OpenTarget Target,
-    string ExecutablePath);
+public sealed record ResolvedLaunchTarget
+{
+    public ResolvedLaunchTarget(
+        OpenTarget target,
+        string executablePath)
+        : this(target, executablePath, null)
+    {
+    }
+
+    public ResolvedLaunchTarget(
+        OpenTarget target,
+        string executablePath,
+        string? profileDirectory)
+    {
+        Target = target;
+        ExecutablePath = executablePath;
+        ProfileDirectory = string.IsNullOrWhiteSpace(profileDirectory) ? null : profileDirectory;
+    }
+
+    public OpenTarget Target { get; }
+
+    public string ExecutablePath { get; }
+
+    public string? ProfileDirectory { get; }
+}
 
 public sealed record LaunchRequest
 {

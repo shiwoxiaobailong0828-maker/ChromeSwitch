@@ -25,18 +25,39 @@ internal sealed class RuleItemViewModel : ViewModelBase
         string host,
         OpenTarget target,
         RuleTargetOption selectedTarget)
+        : this(originalHost, host, null, target, selectedTarget)
+    {
+    }
+
+    internal RuleItemViewModel(
+        string originalHost,
+        string host,
+        string? pathPrefix,
+        OpenTarget target,
+        RuleTargetOption selectedTarget)
     {
         OriginalHost = originalHost;
         Host = host;
+        PathPrefix = string.IsNullOrEmpty(pathPrefix) ? null : pathPrefix;
+        Pattern = PathPrefix is null ? host : $"{host}{PathPrefix}";
+        OriginalPattern = string.IsNullOrEmpty(originalHost)
+            ? string.Empty
+            : (PathPrefix is null ? originalHost : $"{originalHost}{PathPrefix}");
         Target = target;
-        _editHost = host;
+        _editHost = Pattern;
         _selectedTarget = selectedTarget;
         DisplayTarget = selectedTarget.DisplayName;
     }
 
     internal string OriginalHost { get; }
 
+    internal string OriginalPattern { get; }
+
     public string Host { get; }
+
+    public string? PathPrefix { get; }
+
+    public string Pattern { get; }
 
     internal OpenTarget Target { get; }
 
@@ -56,6 +77,6 @@ internal sealed class RuleItemViewModel : ViewModelBase
 
     internal RuleItemViewModel CreateEditor()
     {
-        return new RuleItemViewModel(OriginalHost, EditHost, Target, SelectedTarget!);
+        return new RuleItemViewModel(OriginalHost, Host, PathPrefix, Target, SelectedTarget!);
     }
 }
