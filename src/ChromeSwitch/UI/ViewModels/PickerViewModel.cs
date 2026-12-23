@@ -299,18 +299,26 @@ internal sealed class PickerViewModel : ViewModelBase
     internal Task SelectNumberAsync(int number, bool incognito)
     {
         var active = ActiveItems;
+        return number < 1 || number > active.Count
+            ? Task.CompletedTask
+            : SelectItemAsync(active[number - 1], incognito);
+    }
+
+    internal Task SelectNumberWithPrivateAsync(int number, bool privateMode)
+    {
+        var active = ActiveItems;
         if (number < 1 || number > active.Count)
         {
             return Task.CompletedTask;
         }
 
         var item = active[number - 1];
-        if (incognito && !item.IsChrome && item.SupportsPrivate)
+        if (privateMode && !item.IsChrome && item.SupportsPrivate)
         {
             return SelectItemWithModeAsync(item, LaunchMode.Private);
         }
 
-        return SelectItemAsync(item, incognito);
+        return SelectItemAsync(item, privateMode);
     }
 
     internal Task OpenSelectedAsync()

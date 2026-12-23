@@ -151,7 +151,7 @@ public partial class PickerWindow : Window
             case PickerInputKind.None:
                 return;
             case PickerInputKind.Number:
-                await _viewModel.SelectNumberAsync(action.Number, action.Incognito);
+                await _viewModel.SelectNumberWithPrivateAsync(action.Number, action.Incognito);
                 break;
             case PickerInputKind.MoveNext:
                 var expandedBeforeNext = _viewModel.IsOtherExpanded;
