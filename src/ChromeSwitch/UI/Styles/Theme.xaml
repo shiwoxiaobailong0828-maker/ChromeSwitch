@@ -1,15 +1,29 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F5F7FB" />
-  <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1F2937" />
-  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#667085" />
-  <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
-  <SolidColorBrush x:Key="AccentHoverBrush" Color="#1D4ED8" />
-  <SolidColorBrush x:Key="BorderBrush" Color="#E4E9F2" />
-  <SolidColorBrush x:Key="DangerBrush" Color="#B42318" />
-  <FontFamily x:Key="AppFontFamily">Microsoft YaHei UI</FontFamily>
-  <CornerRadius x:Key="CardRadius">18</CornerRadius>
-  <CornerRadius x:Key="ButtonRadius">12</CornerRadius>
+  <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
+  <FontFamily x:Key="MonoFontFamily">Cascadia Mono, Consolas, Segoe UI</FontFamily>
+  <CornerRadius x:Key="WindowRadius">8</CornerRadius>
+  <CornerRadius x:Key="CardRadius">12</CornerRadius>
+  <CornerRadius x:Key="AccountRadius">10</CornerRadius>
+  <CornerRadius x:Key="ButtonRadius">8</CornerRadius>
+  <CornerRadius x:Key="KeycapRadius">5</CornerRadius>
   <Thickness x:Key="PagePadding">24</Thickness>
+
+  <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#1D4ED8" Offset="0.0" />
+    <GradientStop Color="#2563EB" Offset="0.55" />
+    <GradientStop Color="#38BDF8" Offset="1.0" />
+  </LinearGradientBrush>
+
+  <!-- Vector Icons (16x16 viewBox) -->
+  <StreamGeometry x:Key="IconBrandSplit">M 2.5,8 L 7.2,8 L 10.6,4.5 L 13.5,4.5 M 11.4,2.5 L 13.7,4.5 L 11.4,6.5 M 7.2,8 L 10.6,11.5 L 13.5,11.5 M 11.4,9.5 L 13.7,11.5 L 11.4,13.5 M 1.5,8 A 1.1,1.1 0 1 1 3.7,8 A 1.1,1.1 0 1 1 1.5,8 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconGlobe">M 8,1.5 A 6.5,6.5 0 1 0 8,14.5 A 6.5,6.5 0 1 0 8,1.5 Z M 1.8,8 L 14.2,8 M 8,1.6 C 9.8,3.4 10.7,5.6 10.7,8 C 10.7,10.4 9.8,12.6 8,14.4 C 6.2,12.6 5.3,10.4 5.3,8 C 5.3,5.6 6.2,3.4 8,1.6 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconClose">M 4,4 L 12,12 M 12,4 L 4,12</StreamGeometry>
+  <StreamGeometry x:Key="IconIncognito">M 2,7.2 L 14,7.2 M 4.2,7.2 L 5.4,3.2 L 10.6,3.2 L 11.8,7.2 M 4.8,10.8 A 2,2 0 1 0 4.8,10.81 M 11.2,10.8 A 2,2 0 1 0 11.2,10.81 M 6.8,10.8 L 9.2,10.8</StreamGeometry>
+  <StreamGeometry x:Key="IconCopy">M 5.5,5.5 L 12.5,5.5 C 13.05,5.5 13.5,5.95 13.5,6.5 L 13.5,13.5 C 13.5,14.05 13.05,14.5 12.5,14.5 L 5.5,14.5 C 4.95,14.5 4.5,14.05 4.5,13.5 L 4.5,6.5 C 4.5,5.95 4.95,5.5 5.5,5.5 Z M 11,5.5 L 11,3 C 11,2.45 10.55,2 10,2 L 3,2 C 2.45,2 2,2.45 2,3 L 2,10 C 2,10.55 2.45,11 3,11 L 4.5,11</StreamGeometry>
+  <StreamGeometry x:Key="IconReturn">M 6,4 L 2.5,7.5 L 6,11 M 2.8,7.5 L 10.5,7.5 C 12.2,7.5 13.5,8.8 13.5,10.5 L 13.5,12</StreamGeometry>
+  <StreamGeometry x:Key="IconChevronDown">M 4.2,6.2 L 8,10 L 11.8,6.2</StreamGeometry>
+  <StreamGeometry x:Key="IconChevronUp">M 4.2,9.8 L 8,6 L 11.8,9.8</StreamGeometry>
+  <StreamGeometry x:Key="IconTheme">M 10.8,2.2 A 5.8,5.8 0 1 0 13.8,10.6 A 4.6,4.6 0 0 1 10.8,2.2 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconShield">M 8,1.6 L 13.2,3.6 L 13.2,7.8 C 13.2,11.1 11,13.5 8,14.5 C 5,13.5 2.8,11.1 2.8,7.8 L 2.8,3.6 Z</StreamGeometry>
 </ResourceDictionary>

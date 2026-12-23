@@ -53,7 +53,7 @@ internal sealed class PickerDialogService : IPickerDialogService
             ? Application.Current.MainWindow
             : null;
         var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        viewModel.Finished += (_, _) => window.Close();
+        viewModel.Finished += (_, _) => window.RequestClose();
         window.Closed += (_, _) => closed.TrySetResult(true);
         owner?.Hide();
         window.Show();

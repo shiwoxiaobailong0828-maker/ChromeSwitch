@@ -134,6 +134,8 @@ internal sealed class PickerViewModel : ViewModelBase
 
     public string CancelText => IsPreview ? "返回管理" : "退出";
 
+    public bool ShowEscBadge => !IsPreview;
+
     public bool CanIncognito => ChromeItems.Count > 0;
 
     public bool CanRememberHost { get; }

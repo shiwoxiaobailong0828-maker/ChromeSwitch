@@ -13,8 +13,16 @@ public partial class MainWindow : Window
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
         DataContext = viewModel;
+        ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
+        SourceInitialized += (_, _) => Styles.ThemeManager.ApplyWindowChromeAttributes(this);
         Loaded += (_, _) => Placement.PerMonitorWindowPlacer.PlaceOnCurrentMonitor(this);
         DpiChanged += (_, _) => Placement.PerMonitorWindowPlacer.PlaceOnCurrentMonitor(this);
+    }
+
+    private void CycleTheme_Click(object sender, RoutedEventArgs e)
+    {
+        Styles.ThemeManager.CycleTheme();
+        ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
     }
 
     private void ChromeUp_Click(object sender, RoutedEventArgs e) => MoveChrome(sender, -1);

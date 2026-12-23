@@ -5,6 +5,7 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="UI/Styles/Theme.xaml" />
+        <ResourceDictionary Source="UI/Styles/Theme.Dark.xaml" />
         <ResourceDictionary Source="UI/Styles/Controls.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <BooleanToVisibilityConverter x:Key="BoolToVisibility" />

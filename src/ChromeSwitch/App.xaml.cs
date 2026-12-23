@@ -11,6 +11,7 @@ using ChromeSwitch.SystemLayer.Processes;
 using ChromeSwitch.SystemLayer.Registration;
 using ChromeSwitch.SystemLayer.Settings;
 using ChromeSwitch.UI.Services;
+using ChromeSwitch.UI.Styles;
 using ChromeSwitch.UI.ViewModels;
 using ChromeSwitch.UI.Views;
 
@@ -42,6 +43,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ThemeManager.ApplyDefaultTheme();
         try
         {
             await RunStartupAsync().ConfigureAwait(true);

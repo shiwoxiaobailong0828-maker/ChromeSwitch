@@ -19,6 +19,7 @@ public partial class PickerWindow : Window
     private readonly IIconExtractor _iconExtractor;
     private readonly AvatarImageLoader _avatarLoader = new();
     private readonly PickerActivationController _activation = new();
+    private bool _isClosing;
     private bool _resourcesReleased;
     private IntPtr _currentMonitor;
 
@@ -28,6 +29,7 @@ public partial class PickerWindow : Window
         _iconExtractor = iconExtractor ?? throw new ArgumentNullException(nameof(iconExtractor));
         InitializeComponent();
         DataContext = viewModel;
+        SourceInitialized += (_, _) => Styles.ThemeManager.ApplyWindowChromeAttributes(this);
         Loaded += OnLoaded;
         Activated += OnActivated;
         Deactivated += OnDeactivated;
@@ -154,6 +156,20 @@ public partial class PickerWindow : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => _viewModel.Cancel();
 
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left && e.ButtonState == MouseButtonState.Pressed)
+        {
+            try
+            {
+                DragMove();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+    }
+
     private void ToggleOther_Click(object sender, RoutedEventArgs e)
     {
         _viewModel.ToggleOtherExpanded();
@@ -167,13 +183,24 @@ public partial class PickerWindow : Window
         PerMonitorWindowPlacer.PlaceOnCurrentMonitor(this);
     }
 
+    internal void RequestClose()
+    {
+        if (!_isClosing && !_resourcesReleased)
+        {
+            Close();
+        }
+    }
+
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (_viewModel.State == PickerState.Submitting)
         {
             e.Cancel = true;
+            return;
         }
-        else if (_viewModel.State == PickerState.Selecting)
+
+        _isClosing = true;
+        if (_viewModel.State == PickerState.Selecting)
         {
             _viewModel.Cancel();
         }

@@ -26,6 +26,8 @@ internal sealed class CatalogItemViewModel : ViewModelBase
 
     public string? Subtitle { get; }
 
+    public bool HasSubtitle => !string.IsNullOrWhiteSpace(Subtitle);
+
     public bool IsHidden
     {
         get => _isHidden;
