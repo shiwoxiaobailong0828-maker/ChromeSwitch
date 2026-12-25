@@ -104,12 +104,13 @@ internal static class AcrylicBackdrop
     private static void ApplyCore(Window window, BackdropState state)
     {
         var handle = new WindowInteropHelper(window).Handle;
-        var fallbackBrush = ResolveFallbackBrush(window, state.IsDarkTheme);
         if (handle == IntPtr.Zero)
         {
-            window.Background = fallbackBrush;
+            // HWND 尚未创建，等 SourceInitialized / Loaded 触发后再应用，不提前写入不透明降级底色。
             return;
         }
+
+        var fallbackBrush = ResolveFallbackBrush(window, state.IsDarkTheme);
 
         // 让 WPF 合成面透明，DWM 的模糊才能透到客户区；
         // 不开 AllowsTransparency，原生阴影/缩放边框/标题栏全部保留。
@@ -128,6 +129,8 @@ internal static class AcrylicBackdrop
         var immersiveDark = state.IsDarkTheme ? 1 : 0;
         _ = DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode, ref immersiveDark, sizeof(int));
 
+        // 注意：必须等窗口拿到 HWND（SourceInitialized/Loaded）后再调 DWM/WCA。
+        // 若两者均失败才降级为不透明纯色，避免平时误把背景刷成实心灰。
         var applied = TryApplyAccentAcrylic(handle, state.IsDarkTheme) || TryApplySystemBackdrop(handle);
 
         // Win11 圆角，失败无所谓（Win10 会直接返回错误码）。
@@ -186,7 +189,7 @@ internal static class AcrylicBackdrop
         var accent = new AccentPolicy
         {
             AccentState = AccentEnableAcrylicBlurBehind,
-            AccentFlags = 2, // 绘制边框/阴影区域，避免边缘发灰
+            AccentFlags = 2,
             GradientColor = isDarkTheme ? AcrylicTintDarkAbgr : AcrylicTintLightAbgr,
             AnimationId = 0,
         };

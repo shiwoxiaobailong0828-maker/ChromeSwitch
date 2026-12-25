@@ -7,33 +7,33 @@
   <!-- Opaque fallback used when acrylic is unavailable, and for popup surfaces
        (ComboBox dropdown) that have no acrylic behind them. -->
   <SolidColorBrush x:Key="WindowFallbackBrush" Color="#F5F5F7" />
-  <SolidColorBrush x:Key="WindowBorderBrush" Color="#1A000000" />
-  <SolidColorBrush x:Key="HeaderPillBrush" Color="#99FFFFFF" />
-  <SolidColorBrush x:Key="FooterBackgroundBrush" Color="#80FFFFFF" />
-  <SolidColorBrush x:Key="CardBackgroundBrush" Color="#B8FFFFFF" />
-  <SolidColorBrush x:Key="CardHoverBrush" Color="#D9FFFFFF" />
-  <SolidColorBrush x:Key="CardSelectedBrush" Color="#E0FFF1E3" />
+  <SolidColorBrush x:Key="WindowBorderBrush" Color="#24000000" />
+  <SolidColorBrush x:Key="HeaderPillBrush" Color="#80FFFFFF" />
+  <SolidColorBrush x:Key="FooterBackgroundBrush" Color="#59FFFFFF" />
+  <SolidColorBrush x:Key="CardBackgroundBrush" Color="#8CFFFFFF" />
+  <SolidColorBrush x:Key="CardHoverBrush" Color="#B8FFFFFF" />
+  <SolidColorBrush x:Key="CardSelectedBrush" Color="#B8FFF1E3" />
   <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#FF6900" />
-  <SolidColorBrush x:Key="ControlFillBrush" Color="#B8FFFFFF" />
-  <SolidColorBrush x:Key="ControlHoverBrush" Color="#E6FFFFFF" />
-  <SolidColorBrush x:Key="GhostHoverBrush" Color="#66FFFFFF" />
-  <SolidColorBrush x:Key="BorderBrush" Color="#1A000000" />
-  <SolidColorBrush x:Key="DividerBrush" Color="#14000000" />
+  <SolidColorBrush x:Key="ControlFillBrush" Color="#8CFFFFFF" />
+  <SolidColorBrush x:Key="ControlHoverBrush" Color="#CCFFFFFF" />
+  <SolidColorBrush x:Key="GhostHoverBrush" Color="#59FFFFFF" />
+  <SolidColorBrush x:Key="BorderBrush" Color="#1F000000" />
+  <SolidColorBrush x:Key="DividerBrush" Color="#1A000000" />
   <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1A1A1A" />
-  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#757575" />
-  <SolidColorBrush x:Key="TextMutedBrush" Color="#A3A3A3" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5E5E5E" />
+  <SolidColorBrush x:Key="TextMutedBrush" Color="#737373" />
   <SolidColorBrush x:Key="AccentBrush" Color="#FF6900" />
   <SolidColorBrush x:Key="AccentHoverBrush" Color="#F25C00" />
-  <SolidColorBrush x:Key="AccentSubtleBrush" Color="#1FFF6900" />
-  <SolidColorBrush x:Key="AccentTextBrush" Color="#F25C00" />
-  <SolidColorBrush x:Key="KeycapBackgroundBrush" Color="#99FFFFFF" />
-  <SolidColorBrush x:Key="KeycapBorderBrush" Color="#1A000000" />
-  <SolidColorBrush x:Key="KeycapTextBrush" Color="#757575" />
-  <SolidColorBrush x:Key="AvatarRingBrush" Color="#1A000000" />
+  <SolidColorBrush x:Key="AccentSubtleBrush" Color="#24FF6900" />
+  <SolidColorBrush x:Key="AccentTextBrush" Color="#E65700" />
+  <SolidColorBrush x:Key="KeycapBackgroundBrush" Color="#80FFFFFF" />
+  <SolidColorBrush x:Key="KeycapBorderBrush" Color="#2B000000" />
+  <SolidColorBrush x:Key="KeycapTextBrush" Color="#5E5E5E" />
+  <SolidColorBrush x:Key="AvatarRingBrush" Color="#1F000000" />
   <SolidColorBrush x:Key="DangerBrush" Color="#D93025" />
   <SolidColorBrush x:Key="DangerSubtleBrush" Color="#1AD93025" />
   <SolidColorBrush x:Key="DangerBorderBrush" Color="#33D93025" />
-  <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#CCFFF3E0" />
+  <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#99FFF3E0" />
   <SolidColorBrush x:Key="WarningBorderBrush" Color="#1FFF6900" />
   <SolidColorBrush x:Key="WarningTextBrush" Color="#92400E" />
   <Color x:Key="ShadowColor">#1A1A1A</Color>
