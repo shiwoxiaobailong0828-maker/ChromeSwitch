@@ -21,7 +21,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="{StaticResource ButtonRadius}"
+                  CornerRadius="{StaticResource PillRadius}"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -54,7 +54,7 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Background" Value="{DynamicResource ControlFillBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -62,7 +62,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="{StaticResource ButtonRadius}"
+                  CornerRadius="{StaticResource PillRadius}"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -166,6 +166,71 @@
     </Setter>
   </Style>
 
+  <!-- Minimal Caption Icon Button (MainWindow integrated glass titlebar) -->
+  <Style x:Key="CaptionIconButton" TargetType="Button">
+    <Setter Property="Width" Value="42" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Cursor" Value="Arrow" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Border"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="7"
+                  Margin="1,2">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Border" Property="Background" Value="{DynamicResource GhostHoverBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Border" Property="Opacity" Value="0.72" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="CaptionCloseButton" TargetType="Button" BasedOn="{StaticResource CaptionIconButton}">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Border"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="7"
+                  Margin="1,2,4,2">
+            <Path x:Name="Glyph"
+                  Data="{StaticResource IconClose}"
+                  Stroke="{TemplateBinding Foreground}"
+                  StrokeThickness="1.35"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  Width="10.5"
+                  Height="10.5"
+                  Stretch="Uniform"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Border" Property="Background" Value="#E81123" />
+              <Setter TargetName="Glyph" Property="Stroke" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Border" Property="Opacity" Value="0.82" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Danger Button -->
   <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
@@ -177,7 +242,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="1"
-                  CornerRadius="{StaticResource ButtonRadius}"
+                  CornerRadius="{StaticResource PillRadius}"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -205,7 +270,7 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="BorderThickness" Value="1.5" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -313,7 +378,7 @@
                     Height="17"
                     CornerRadius="5.5"
                     Background="{DynamicResource ControlFillBrush}"
-                    BorderBrush="{DynamicResource KeycapBorderBrush}"
+                    BorderBrush="{DynamicResource CheckboxBorderBrush}"
                     BorderThickness="1.2"
                     VerticalAlignment="Center">
               <Path x:Name="CheckMark"
@@ -357,8 +422,8 @@
 
   <!-- Modern Fluent ListBox & ListBoxItem -->
   <Style x:Key="FluentListBox" TargetType="ListBox">
-    <Setter Property="Background" Value="{DynamicResource FooterBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CardSubBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="6" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -581,7 +646,7 @@
   <Style x:Key="CardBorder" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
     <Setter Property="CornerRadius" Value="{StaticResource CardRadius}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="20" />
   </Style>

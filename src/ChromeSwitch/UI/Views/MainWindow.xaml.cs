@@ -22,17 +22,36 @@ public partial class MainWindow : Window
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
+        NoiseOverlay.Background = Styles.FrostedNoise.Brush;
         Interop.AcrylicBackdrop.Apply(this, Styles.ThemeManager.IsDarkTheme);
         DataContext = viewModel;
         ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
         SourceInitialized += (_, _) => Styles.ThemeManager.ApplyWindowChromeAttributes(this);
+        StateChanged += (_, _) => UpdateWindowChromeState();
         Loaded += async (_, _) =>
         {
+            UpdateWindowChromeState();
             Placement.PerMonitorWindowPlacer.PlaceOnCurrentMonitor(this);
             await LoadCatalogImagesAsync();
         };
         DpiChanged += (_, _) => Placement.PerMonitorWindowPlacer.PlaceOnCurrentMonitor(this);
     }
+
+    private void UpdateWindowChromeState()
+    {
+        var isMaximized = WindowState == WindowState.Maximized;
+        // WindowChrome 最大化时窗口会向屏幕外扩出缩放边框，留出安全边距避免内容贴边裁切。
+        RootFrame.Margin = isMaximized ? new Thickness(7) : new Thickness(0);
+        MaximizeRestoreButton.ToolTip = isMaximized ? "还原" : "最大化";
+        MaximizeRestoreGlyph.Data = (Geometry)FindResource(isMaximized ? "IconRestore" : "IconMaximize");
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeRestore_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private async void CycleTheme_Click(object sender, RoutedEventArgs e)
     {

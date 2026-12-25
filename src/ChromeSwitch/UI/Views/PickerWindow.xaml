@@ -37,6 +37,16 @@
       <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1" />
     </Border.RenderTransform>
     <Grid>
+      <!-- Ambient cool-to-warm sheen + micro frosted noise so even plain white/gray
+           backgrounds behind acrylic read as airy HyperOS frosted glass. -->
+      <Border CornerRadius="7"
+              Background="{DynamicResource AmbientGlassBrush}"
+              IsHitTestVisible="False" />
+      <Border x:Name="NoiseOverlay"
+              CornerRadius="7"
+              Opacity="0.24"
+              IsHitTestVisible="False" />
+      <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
@@ -529,6 +539,7 @@
           </Grid>
         </StackPanel>
       </Border>
+      </Grid>
     </Grid>
   </Border>
 </Window>

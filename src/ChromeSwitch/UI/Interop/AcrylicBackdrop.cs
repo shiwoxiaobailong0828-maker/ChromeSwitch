@@ -40,10 +40,11 @@ internal static class AcrylicBackdrop
     private const int WcaAccentPolicy = 19;
     private const int AccentEnableAcrylicBlurBehind = 4;
 
-    // 亚克力 tint，格式为 ABGR（0xAABBGGRR）。alpha 故意压低，壁纸才透得出来：
-    // 浅色：#F5F5F7，alpha 约 45%；深色：#14161A，alpha 约 55% 保文字可读。
-    private const int AcrylicTintLightAbgr = unchecked((int)0x73F7F5F5);
-    private const int AcrylicTintDarkAbgr = unchecked((int)0x8C1A1614);
+    // 亚克力 tint，格式为 ABGR（0xAABBGGRR）。alpha 压到更低以放大壁纸/底窗透感，
+    // 再叠窗口内极淡的冷暖高光渐变与微颗粒噪点（AmbientGlassBrush / FrostedNoise）：
+    // 浅色：#F7F8FA，alpha 约 26%（0x42）；深色：#14161A，alpha 约 42%（0x6B）。
+    private const int AcrylicTintLightAbgr = unchecked((int)0x42FAF8F7);
+    private const int AcrylicTintDarkAbgr = unchecked((int)0x6B1A1614);
 
     private sealed class BackdropState
     {

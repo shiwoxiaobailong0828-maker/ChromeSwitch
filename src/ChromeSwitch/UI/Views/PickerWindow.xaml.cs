@@ -30,6 +30,7 @@ public partial class PickerWindow : Window
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _iconExtractor = iconExtractor ?? throw new ArgumentNullException(nameof(iconExtractor));
         InitializeComponent();
+        NoiseOverlay.Background = Styles.FrostedNoise.Brush;
         Interop.AcrylicBackdrop.Apply(this, Styles.ThemeManager.IsDarkTheme);
         DataContext = viewModel;
         SourceInitialized += (_, _) => Styles.ThemeManager.ApplyWindowChromeAttributes(this);
