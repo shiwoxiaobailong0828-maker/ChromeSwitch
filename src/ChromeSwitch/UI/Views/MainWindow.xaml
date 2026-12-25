@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="ChromeSwitch 管理中心"
-        Width="1040"
-        Height="820"
+        Width="1080"
+        Height="850"
         MinWidth="520"
         MinHeight="460"
         WindowStyle="None"
@@ -89,7 +89,7 @@
         </Grid>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel MaxWidth="1000" Margin="28,2,28,28">
+          <StackPanel MaxWidth="1040" Margin="32,2,32,32">
       <!-- Top Brand Header + Live Theme Switcher -->
       <Grid Margin="0,0,0,18">
         <Grid.ColumnDefinitions>
@@ -97,47 +97,50 @@
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <Border Width="44"
-                Height="44"
-                CornerRadius="14"
+        <Border Width="48"
+                Height="48"
+                CornerRadius="15"
                 Background="{StaticResource BrandGradientBrush}"
                 VerticalAlignment="Center"
-                Margin="0,0,14,0">
+                Margin="0,0,15,0">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.28" Color="#FF6900" />
+          </Border.Effect>
           <Path Data="{StaticResource IconBrandSplit}"
                 Stroke="#FFFFFF"
                 StrokeThickness="1.7"
                 StrokeStartLineCap="Round"
                 StrokeEndLineCap="Round"
                 StrokeLineJoin="Round"
-                Width="23"
-                Height="23"
+                Width="25"
+                Height="25"
                 Stretch="Uniform"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center" />
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <TextBlock Text="ChromeSwitch" FontSize="24" FontWeight="SemiBold" />
+          <TextBlock Text="ChromeSwitch" FontSize="26" FontWeight="SemiBold" />
           <TextBlock Text="在本机 Chrome 账号、Edge/多通道账号与其他浏览器之间极速分流 http/https 链接"
-                     FontSize="13"
+                     FontSize="13.5"
                      Foreground="{DynamicResource TextSecondaryBrush}"
-                     Margin="0,2,0,0" />
+                     Margin="0,3,0,0" />
         </StackPanel>
         <Button Grid.Column="2"
                 Style="{StaticResource SecondaryButton}"
                 Click="CycleTheme_Click"
                 VerticalAlignment="Center"
-                Padding="12,7"
+                Padding="14,8"
                 ToolTip="点击切换并保存深色 / 浅色 / 跟随系统外观">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Path Data="{StaticResource IconTheme}"
                   Stroke="{DynamicResource AccentTextBrush}"
                   StrokeThickness="1.4"
-                  Width="13"
-                  Height="13"
+                  Width="14"
+                  Height="14"
                   Stretch="Uniform"
                   VerticalAlignment="Center"
                   Margin="0,0,7,0" />
-            <TextBlock x:Name="ThemeButtonText" Text="外观：跟随系统" FontSize="12.5" VerticalAlignment="Center" />
+            <TextBlock x:Name="ThemeButtonText" Text="外观：跟随系统" FontSize="13" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </Grid>
@@ -167,9 +170,9 @@
                   VerticalAlignment="Center" />
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock Text="{Binding RegistrationText}" FontSize="13.5" TextWrapping="Wrap" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding RegistrationText}" FontSize="14.5" TextWrapping="Wrap" FontWeight="SemiBold" />
             <TextBlock Text="注册只会向当前用户添加浏览器候选，不会强制篡改系统默认浏览器。"
-                       FontSize="12"
+                       FontSize="12.5"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        TextWrapping="Wrap"
                        Margin="0,3,0,0" />
@@ -214,9 +217,9 @@
         <!-- Chrome Accounts Card -->
         <Border Style="{StaticResource CardBorder}" Margin="0,0,7,14">
           <StackPanel>
-            <TextBlock Text="Chrome 账号" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock Text="Chrome 账号" FontSize="18.5" FontWeight="SemiBold" />
             <TextBlock Text="支持直接拖拽卡片或点击按钮调整选号顺序；隐藏仅影响弹窗，不影响已保存规则。"
-                       FontSize="12"
+                       FontSize="12.5"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        TextWrapping="Wrap"
                        Margin="0,4,0,12" />
@@ -240,32 +243,32 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
-                      <Ellipse Width="34"
-                               Height="34"
+                      <Ellipse Width="40"
+                               Height="40"
                                Stroke="{DynamicResource AvatarRingBrush}"
-                               StrokeThickness="1"
+                               StrokeThickness="1.5"
                                VerticalAlignment="Center"
-                               Margin="0,0,10,0">
+                               Margin="0,0,12,0">
                         <Ellipse.Fill>
                           <ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
                         </Ellipse.Fill>
                       </Ellipse>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                          <TextBlock Text="{Binding DisplayName}" FontSize="13.5" Style="{StaticResource TrimmedText}" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding DisplayName}" FontSize="14.5" Style="{StaticResource TrimmedText}" FontWeight="SemiBold" />
                           <Border Background="{DynamicResource HeaderPillBrush}"
-                                  CornerRadius="4"
-                                  Padding="6,1.5"
+                                  CornerRadius="6"
+                                  Padding="7,2"
                                   Margin="8,0,0,0"
                                   VerticalAlignment="Center">
                             <TextBlock Text="{Binding Id}"
                                        FontFamily="{StaticResource MonoFontFamily}"
-                                       FontSize="10.5"
+                                       FontSize="11"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                           </Border>
                         </StackPanel>
                         <TextBlock Text="{Binding Subtitle}"
-                                   FontSize="11.5"
+                                   FontSize="12.5"
                                    Margin="0,2,0,0"
                                    Style="{StaticResource TrimmedText}"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -285,16 +288,16 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Text="{Binding ChromeDirtyText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
-            <Button Content="保存 Chrome 设置" Click="SaveChrome_Click" IsEnabled="{Binding CanSaveChrome}" Margin="0,10,0,0" HorizontalAlignment="Left" />
+            <Button Content="保存 Chrome 设置" Click="SaveChrome_Click" IsEnabled="{Binding CanSaveChrome}" Margin="0,12,0,0" HorizontalAlignment="Left" />
           </StackPanel>
         </Border>
 
         <!-- Other Browsers Card -->
         <Border Grid.Column="1" Style="{StaticResource CardBorder}" Margin="7,0,0,14">
           <StackPanel>
-            <TextBlock Text="其他浏览器与多通道账号" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock Text="其他浏览器与多通道账号" FontSize="18.5" FontWeight="SemiBold" />
             <TextBlock Text="支持拖拽排序或隐藏；自动发现 Edge 多账号与 Chrome Beta/Canary。"
-                       FontSize="12"
+                       FontSize="12.5"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        TextWrapping="Wrap"
                        Margin="0,4,0,12" />
@@ -325,10 +328,10 @@
                              Margin="0,0,10,0"
                              RenderOptions.BitmapScalingMode="HighQuality" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding DisplayName}" FontSize="13.5" Style="{StaticResource TrimmedText}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding DisplayName}" FontSize="14.5" Style="{StaticResource TrimmedText}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Id}"
                                    FontFamily="{StaticResource MonoFontFamily}"
-                                   FontSize="11"
+                                   FontSize="12"
                                    Margin="0,2,0,0"
                                    Style="{StaticResource TrimmedText}"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -347,7 +350,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Text="{Binding OtherDirtyText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
-            <Button Content="保存其他浏览器设置" Click="SaveOther_Click" IsEnabled="{Binding CanSaveOther}" Margin="0,10,0,0" HorizontalAlignment="Left" />
+            <Button Content="保存其他浏览器设置" Click="SaveOther_Click" IsEnabled="{Binding CanSaveOther}" Margin="0,12,0,0" HorizontalAlignment="Left" />
           </StackPanel>
         </Border>
       </Grid>
@@ -361,7 +364,7 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel>
-              <TextBlock Text="域名、通配符与路径自动分流规则" FontSize="17" FontWeight="SemiBold" />
+              <TextBlock Text="域名、通配符与路径自动分流规则" FontSize="18.5" FontWeight="SemiBold" />
               <TextBlock Text="支持精确域名（github.com）、泛子域名（*.company.com）与路径前缀（github.com/org/*）。按住 Shift 点击可跳过规则。"
                          FontSize="12"
                          Foreground="{DynamicResource TextSecondaryBrush}"
@@ -451,7 +454,7 @@
       <!-- Source App Aware Routing Card -->
       <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
         <StackPanel>
-          <TextBlock Text="来源应用感知分流（可选）" FontSize="17" FontWeight="SemiBold" />
+          <TextBlock Text="来源应用感知分流（可选）" FontSize="18.5" FontWeight="SemiBold" />
           <TextBlock Text="零驻留检测拉起链接的父进程（如 Feishu、WeChat、OUTLOOK、QQ），默认安全高亮预选目标账号，也可设为静默直达。"
                      FontSize="12"
                      Foreground="{DynamicResource TextSecondaryBrush}"
@@ -521,7 +524,7 @@
       <!-- Interactive Picker Preview Card -->
       <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
         <StackPanel>
-          <TextBlock Text="交互选号预览" FontSize="17" FontWeight="SemiBold" />
+          <TextBlock Text="交互选号预览" FontSize="18.5" FontWeight="SemiBold" />
           <TextBlock Text="无需设为系统默认浏览器即可体验悬浮选号窗；预览中的打开、记住域名、无痕和复制都会真实执行。"
                      FontSize="12"
                      Foreground="{DynamicResource TextSecondaryBrush}"
@@ -548,7 +551,7 @@
       <!-- Windows Default Apps & Companion Extension Protocol Card -->
       <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
         <StackPanel>
-          <TextBlock Text="Windows 默认应用与扩展协议集成" FontSize="17" FontWeight="SemiBold" />
+          <TextBlock Text="Windows 默认应用与扩展协议集成" FontSize="18.5" FontWeight="SemiBold" />
           <TextBlock Text="随时可在 Windows 默认应用中切回原浏览器，或一键卸载清理全部注册项。注册 chromeswitch:// 后可配合 extensions/chromeswitch-companion 扩展一键换号重开。"
                      FontSize="12"
                      TextWrapping="Wrap"

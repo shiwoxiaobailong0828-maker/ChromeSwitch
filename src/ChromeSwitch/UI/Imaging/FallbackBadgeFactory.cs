@@ -86,8 +86,30 @@ internal static class FallbackBadgeFactory
             ? Color.FromRgb(15, 23, 42)
             : Color.FromRgb(255, 255, 255);
 
-        var background = new SolidColorBrush(bgColor);
+        var baseColor = bgColor;
+        var lightColor = Color.FromRgb(
+            (byte)Math.Min(255, baseColor.R + (255 - baseColor.R) * 0.28),
+            (byte)Math.Min(255, baseColor.G + (255 - baseColor.G) * 0.28),
+            (byte)Math.Min(255, baseColor.B + (255 - baseColor.B) * 0.28));
+        var deepColor = Color.FromRgb(
+            (byte)Math.Max(0, baseColor.R * 0.88),
+            (byte)Math.Max(0, baseColor.G * 0.88),
+            (byte)Math.Max(0, baseColor.B * 0.88));
+        var background = new LinearGradientBrush(lightColor, deepColor, new Point(0.15, 0.08), new Point(0.88, 0.92));
         background.Freeze();
+        var sheen = new RadialGradientBrush
+        {
+            Center = new Point(0.32, 0.22),
+            GradientOrigin = new Point(0.32, 0.22),
+            RadiusX = 0.65,
+            RadiusY = 0.65,
+            GradientStops =
+            [
+                new GradientStop(Color.FromArgb(64, 255, 255, 255), 0.0),
+                new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0),
+            ],
+        };
+        sheen.Freeze();
         var foreground = new SolidColorBrush(fgColor);
         foreground.Freeze();
         var dpi = 96.0 * effectiveScale;
@@ -100,13 +122,16 @@ internal static class FallbackBadgeFactory
                 FontStyles.Normal,
                 FontWeights.SemiBold,
                 FontStretches.Normal),
-            size * 0.42,
+            size * 0.46,
             foreground,
             effectiveScale);
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
-            context.DrawEllipse(background, null, new Point(size / 2.0, size / 2.0), size / 2.0, size / 2.0);
+            var center = new Point(size / 2.0, size / 2.0);
+            var radius = size / 2.0;
+            context.DrawEllipse(background, null, center, radius, radius);
+            context.DrawEllipse(sheen, null, center, radius, radius);
             context.DrawText(text, new Point((size - text.Width) / 2, (size - text.Height) / 2));
         }
 

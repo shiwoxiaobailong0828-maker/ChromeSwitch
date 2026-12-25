@@ -3,11 +3,11 @@
   <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
   <FontFamily x:Key="MonoFontFamily">Cascadia Mono, Consolas, Segoe UI</FontFamily>
   <CornerRadius x:Key="WindowRadius">8</CornerRadius>
-  <CornerRadius x:Key="CardRadius">20</CornerRadius>
-  <CornerRadius x:Key="AccountRadius">16</CornerRadius>
+  <CornerRadius x:Key="CardRadius">22</CornerRadius>
+  <CornerRadius x:Key="AccountRadius">18</CornerRadius>
   <CornerRadius x:Key="ButtonRadius">14</CornerRadius>
-  <CornerRadius x:Key="PillRadius">18</CornerRadius>
-  <CornerRadius x:Key="KeycapRadius">6</CornerRadius>
+  <CornerRadius x:Key="PillRadius">20</CornerRadius>
+  <CornerRadius x:Key="KeycapRadius">8</CornerRadius>
   <Thickness x:Key="PagePadding">28</Thickness>
 
   <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
