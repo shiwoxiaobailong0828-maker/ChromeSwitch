@@ -121,6 +121,8 @@ internal static class ThemeManager
             foreach (Window window in app.Windows)
             {
                 ApplyWindowChromeAttributes(window);
+                // 亚克力 tint（Win10）/降级纯色跟随深浅；未 Apply 过的窗口内部直接忽略。
+                Interop.AcrylicBackdrop.Refresh(window, useDark);
             }
         }
     }

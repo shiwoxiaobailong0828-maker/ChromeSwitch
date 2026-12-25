@@ -3,16 +3,16 @@
   <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
   <FontFamily x:Key="MonoFontFamily">Cascadia Mono, Consolas, Segoe UI</FontFamily>
   <CornerRadius x:Key="WindowRadius">8</CornerRadius>
-  <CornerRadius x:Key="CardRadius">12</CornerRadius>
-  <CornerRadius x:Key="AccountRadius">10</CornerRadius>
-  <CornerRadius x:Key="ButtonRadius">8</CornerRadius>
-  <CornerRadius x:Key="KeycapRadius">5</CornerRadius>
-  <Thickness x:Key="PagePadding">24</Thickness>
+  <CornerRadius x:Key="CardRadius">20</CornerRadius>
+  <CornerRadius x:Key="AccountRadius">16</CornerRadius>
+  <CornerRadius x:Key="ButtonRadius">12</CornerRadius>
+  <CornerRadius x:Key="KeycapRadius">6</CornerRadius>
+  <Thickness x:Key="PagePadding">28</Thickness>
 
   <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#1D4ED8" Offset="0.0" />
-    <GradientStop Color="#2563EB" Offset="0.55" />
-    <GradientStop Color="#38BDF8" Offset="1.0" />
+    <GradientStop Color="#F25C00" Offset="0.0" />
+    <GradientStop Color="#FF6900" Offset="0.55" />
+    <GradientStop Color="#FF9E45" Offset="1.0" />
   </LinearGradientBrush>
 
   <!-- Vector Icons (16x16 viewBox) -->

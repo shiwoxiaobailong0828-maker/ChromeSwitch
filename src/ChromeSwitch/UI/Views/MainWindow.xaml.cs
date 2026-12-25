@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
+        Interop.AcrylicBackdrop.Apply(this, Styles.ThemeManager.IsDarkTheme);
         DataContext = viewModel;
         ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
         SourceInitialized += (_, _) => Styles.ThemeManager.ApplyWindowChromeAttributes(this);

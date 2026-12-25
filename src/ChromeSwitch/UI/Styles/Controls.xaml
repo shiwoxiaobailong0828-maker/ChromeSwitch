@@ -100,7 +100,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="1"
-                  CornerRadius="7"
+                  CornerRadius="9"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -139,7 +139,7 @@
         <ControlTemplate TargetType="Button">
           <Border x:Name="Border"
                   Background="{TemplateBinding Background}"
-                  CornerRadius="7">
+                  CornerRadius="9">
             <Path x:Name="Glyph"
                   Data="{StaticResource IconClose}"
                   Stroke="{TemplateBinding Foreground}"
@@ -311,7 +311,7 @@
             <Border x:Name="Box"
                     Width="17"
                     Height="17"
-                    CornerRadius="4.5"
+                    CornerRadius="5.5"
                     Background="{DynamicResource ControlFillBrush}"
                     BorderBrush="{DynamicResource KeycapBorderBrush}"
                     BorderThickness="1.2"
@@ -368,7 +368,7 @@
           <Border Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="10"
+                  CornerRadius="14"
                   Padding="{TemplateBinding Padding}">
             <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <ItemsPresenter />
@@ -390,7 +390,7 @@
                         Background="{DynamicResource CardBackgroundBrush}"
                         BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="8"
+                        CornerRadius="12"
                         Padding="12,8">
                   <ContentPresenter />
                 </Border>
@@ -514,10 +514,10 @@
               <Border Margin="0,4,0,0"
                       MinWidth="{TemplateBinding ActualWidth}"
                       MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                      Background="{DynamicResource CardBackgroundBrush}"
+                      Background="{DynamicResource WindowFallbackBrush}"
                       BorderBrush="{DynamicResource WindowBorderBrush}"
                       BorderThickness="1"
-                      CornerRadius="8"
+                      CornerRadius="12"
                       Padding="2,3">
                 <ScrollViewer SnapsToDevicePixels="True">
                   <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />

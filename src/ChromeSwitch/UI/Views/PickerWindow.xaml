@@ -17,10 +17,13 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
   <shell:WindowChrome.WindowChrome>
+    <!-- GlassFrameThickness=-1：全玻璃框架，亚克力 backdrop 才能铺满客户区
+         （为 0 时 WindowChrome 会重置 DWM 框架延伸，毛玻璃透不出来）。
+         CornerRadius 与 RootFrame 的 WindowRadius 对齐。 -->
     <shell:WindowChrome CaptionHeight="0"
                         ResizeBorderThickness="0"
-                        GlassFrameThickness="0"
-                        CornerRadius="0"
+                        GlassFrameThickness="-1"
+                        CornerRadius="8"
                         UseAeroCaptionButtons="False" />
   </shell:WindowChrome.WindowChrome>
 
@@ -60,7 +63,7 @@
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Border Width="24"
                   Height="24"
-                  CornerRadius="6.5"
+                  CornerRadius="8"
                   Background="{StaticResource BrandGradientBrush}"
                   VerticalAlignment="Center">
             <Path Data="{StaticResource IconBrandSplit}"
@@ -175,7 +178,7 @@
       <Border Grid.Row="3"
               Margin="14,0,14,8"
               Padding="10,6"
-              CornerRadius="7"
+              CornerRadius="10"
               Background="{DynamicResource WarningBackgroundBrush}"
               BorderBrush="{DynamicResource WarningBorderBrush}"
               BorderThickness="1"
@@ -286,7 +289,7 @@
           </ItemsControl>
 
           <Border Padding="14,12"
-                  CornerRadius="9"
+                  CornerRadius="14"
                   Background="{DynamicResource CardBackgroundBrush}"
                   BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="1"
@@ -303,7 +306,7 @@
       <Border Grid.Row="4"
               Margin="14,6,14,10"
               Padding="16,18"
-              CornerRadius="10"
+              CornerRadius="16"
               Background="{DynamicResource CardBackgroundBrush}"
               BorderBrush="{DynamicResource BorderBrush}"
               BorderThickness="1"

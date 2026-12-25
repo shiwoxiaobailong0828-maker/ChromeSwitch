@@ -23,7 +23,7 @@
         </Grid.ColumnDefinitions>
         <Border Width="44"
                 Height="44"
-                CornerRadius="12"
+                CornerRadius="14"
                 Background="{StaticResource BrandGradientBrush}"
                 VerticalAlignment="Center"
                 Margin="0,0,14,0">
@@ -76,7 +76,7 @@
           </Grid.ColumnDefinitions>
           <Border Width="34"
                   Height="34"
-                  CornerRadius="9"
+                  CornerRadius="14"
                   Background="{DynamicResource AccentSubtleBrush}"
                   VerticalAlignment="Center"
                   Margin="0,0,14,0">
@@ -119,7 +119,7 @@
             <Border Background="{DynamicResource WarningBackgroundBrush}"
                     BorderBrush="{DynamicResource WarningBorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="9"
+                    CornerRadius="14"
                     Padding="12,9"
                     Margin="0,0,0,6">
               <TextBlock Text="{Binding}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" />
@@ -150,7 +150,7 @@
                   <Border Background="{DynamicResource FooterBackgroundBrush}"
                           BorderBrush="{DynamicResource BorderBrush}"
                           BorderThickness="1"
-                          CornerRadius="9"
+                          CornerRadius="14"
                           Padding="12,10"
                           Margin="0,0,0,8"
                           AllowDrop="True"
@@ -228,7 +228,7 @@
                   <Border Background="{DynamicResource FooterBackgroundBrush}"
                           BorderBrush="{DynamicResource BorderBrush}"
                           BorderThickness="1"
-                          CornerRadius="9"
+                          CornerRadius="14"
                           Padding="12,10"
                           Margin="0,0,0,8"
                           AllowDrop="True"
@@ -387,7 +387,7 @@
                 <Border Background="{DynamicResource FooterBackgroundBrush}"
                         BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="8"
+                        CornerRadius="14"
                         Padding="12,8"
                         Margin="0,0,0,6">
                   <Grid>
