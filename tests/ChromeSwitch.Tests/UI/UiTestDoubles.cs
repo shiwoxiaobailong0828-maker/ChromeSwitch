@@ -73,9 +73,12 @@ internal sealed class FakePickerDialogService : IPickerDialogService
 
     public Func<StartupPlan, Task>? Handler { get; set; }
 
-    public Task ShowAsync(StartupPlan plan)
+    public PickerExit Exit { get; set; }
+
+    public async Task<PickerExit> ShowAsync(StartupPlan plan)
     {
         Plans.Add(plan);
-        return Handler?.Invoke(plan) ?? Task.CompletedTask;
+        await (Handler?.Invoke(plan) ?? Task.CompletedTask);
+        return Exit;
     }
 }

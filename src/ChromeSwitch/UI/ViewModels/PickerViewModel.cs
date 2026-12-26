@@ -30,7 +30,6 @@ internal sealed class PickerViewModel : ViewModelBase
     private readonly IClipboardService _clipboardService;
     private readonly IUserDialogService _dialogService;
     private readonly IReadOnlyList<TargetItemViewModel> _allItems;
-    private readonly bool _hasTrackingParameters;
     private int _state = (int)PickerState.Selecting;
     private TargetItemViewModel? _selectedItem;
     private bool _rememberHost;
@@ -57,7 +56,7 @@ internal sealed class PickerViewModel : ViewModelBase
         Host = session.Url.DisplayHost;
         DisplayUrl = ShortenUrl(session.Url.OriginalText);
         PathPreview = BuildPathPreview(session.Url);
-        _hasTrackingParameters = UrlSanitizer.HasTrackingParameters(session.Url);
+        ShowTrackingBadge = session.StripTrackingParameters && UrlSanitizer.HasTrackingParameters(session.Url);
 
         ChromeItems = new ObservableCollection<TargetItemViewModel>(
             catalog.VisibleChromeProfiles.Select((profile, index) => new TargetItemViewModel(
@@ -101,7 +100,7 @@ internal sealed class PickerViewModel : ViewModelBase
 
         EmptyHint = session.Origin == PickerOrigin.ManagementPreview
             ? "没有可用账号或浏览器，请返回管理窗口调整。"
-            : "没有可用账号或浏览器。请退出后双击 ChromeSwitch 进入管理。";
+            : "没有可用账号或浏览器。点击右上角齿轮进入管理中心，或按 Esc 退出。";
         var messages = warnings
             .Where(warning => warning.Code != "BROWSER_DUPLICATE")
             .Select(warning => warning.UserMessage)
@@ -138,13 +137,13 @@ internal sealed class PickerViewModel : ViewModelBase
 
     public string PathPreview { get; }
 
-    public bool HasPathPreview => PathPreview.Length > 0;
+    public bool ShowUrlDetails => PathPreview.Length > 0 || HasSourceAppBadge;
 
     public string SourceAppBadge { get; }
 
     public bool HasSourceAppBadge => SourceAppBadge.Length > 0;
 
-    public bool ShowTrackingBadge => _hasTrackingParameters && Session.StripTrackingParameters;
+    public bool ShowTrackingBadge { get; }
 
     public string Notice { get; }
 
@@ -225,6 +224,10 @@ internal sealed class PickerViewModel : ViewModelBase
 
     internal PickerState State => (PickerState)Volatile.Read(ref _state);
 
+    internal PickerExit Exit { get; private set; } = PickerExit.Close;
+
+    public bool CanOpenManagement => State == PickerState.Selecting;
+
     public TargetItemViewModel? SelectedItem
     {
         get => _selectedItem;
@@ -262,6 +265,10 @@ internal sealed class PickerViewModel : ViewModelBase
     internal void CloseSearch()
     {
         IsSearchOpen = false;
+        if (SelectedItem is { IsChrome: false })
+        {
+            IsOtherExpanded = true;
+        }
     }
 
     internal void ToggleRememberHost()
@@ -294,7 +301,19 @@ internal sealed class PickerViewModel : ViewModelBase
         }
     }
 
-    internal void ToggleOtherExpanded() => IsOtherExpanded = !IsOtherExpanded;
+    internal void ToggleOtherExpanded()
+    {
+        if (!ShowExpandToggle)
+        {
+            return;
+        }
+
+        IsOtherExpanded = !IsOtherExpanded;
+        if (!IsOtherExpanded && SelectedItem is { IsChrome: false })
+        {
+            SelectedItem = DisplayedChromeItems[0];
+        }
+    }
 
     internal Task SelectNumberAsync(int number, bool incognito)
     {
@@ -349,7 +368,8 @@ internal sealed class PickerViewModel : ViewModelBase
             }
         }
 
-        return OpenIncognitoAsync();
+        // The keyboard shortcut must respect the same disabled state as the button.
+        return Task.CompletedTask;
     }
 
     internal Task SelectItemAsync(TargetItemViewModel item, bool incognito)
@@ -422,7 +442,11 @@ internal sealed class PickerViewModel : ViewModelBase
         ResetToSelecting();
     }
 
-    internal void Cancel()
+    internal void Cancel() => CancelSelection(PickerExit.Close);
+
+    internal void OpenManagement() => CancelSelection(PickerExit.OpenManagement);
+
+    private void CancelSelection(PickerExit exit)
     {
         if (Interlocked.CompareExchange(
                 ref _state,
@@ -432,6 +456,7 @@ internal sealed class PickerViewModel : ViewModelBase
             return;
         }
 
+        Exit = exit;
         NotifyState();
         Finished?.Invoke(this, new PickerFinishedEventArgs(rulesChanged: false));
     }
@@ -533,6 +558,7 @@ internal sealed class PickerViewModel : ViewModelBase
     private void NotifyState()
     {
         Notify(nameof(State));
+        Notify(nameof(CanOpenManagement));
     }
 
     private static bool IsRuleSaveFailure(string code)

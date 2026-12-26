@@ -93,6 +93,8 @@ internal sealed class MainViewModel : ViewModelBase
 
     public ObservableCollection<RuleTargetOption> TargetOptions { get; } = [];
 
+    internal string? ThemePreference => _currentConfig.Theme;
+
     public string StatusMessage
     {
         get => _statusMessage;
@@ -508,38 +510,41 @@ internal sealed class MainViewModel : ViewModelBase
         }
 
         _chromeSaving = true;
-        var submittedVersion = _chromeEditVersion;
-        var preferences = BuildChromePreferences();
         try
         {
-            var result = _configRepository is IScopedConfigRepository scoped
-                ? await scoped.SaveChromePreferencesAsync(
-                    preferences,
-                    ChromeItems.Select(item => item.Id).ToArray(),
-                    CancellationToken.None).ConfigureAwait(true)
-                : await _configRepository.SaveChromePreferencesAsync(
-                    preferences,
-                    CancellationToken.None).ConfigureAwait(true);
-            if (result.IsSuccess)
+            // Coalesce edits made during a pending automatic save. Never retry failed writes.
+            do
             {
+                var submittedVersion = _chromeEditVersion;
+                var preferences = BuildChromePreferences();
+                var result = _configRepository is IScopedConfigRepository scoped
+                    ? await scoped.SaveChromePreferencesAsync(
+                        preferences,
+                        ChromeItems.Select(item => item.Id).ToArray(),
+                        CancellationToken.None).ConfigureAwait(true)
+                    : await _configRepository.SaveChromePreferencesAsync(
+                        preferences,
+                        CancellationToken.None).ConfigureAwait(true);
+                if (!result.IsSuccess)
+                {
+                    ChromeDirty = true;
+                    ChromeDirtyText = "Chrome 账号顺序或隐藏状态尚未保存。";
+                    ReportSaveFailure(result.Error!.UserMessage);
+                    return;
+                }
+
                 _currentConfig = result.Value!;
                 if (submittedVersion == _chromeEditVersion)
                 {
                     ChromeDirty = false;
                     ChromeDirtyText = "Chrome 账号设置已保存。";
+                    return;
                 }
-                else
-                {
-                    ChromeDirty = true;
-                    ChromeDirtyText = "保存期间又有新的 Chrome 修改，最新修改尚未保存。";
-                }
-
-                return;
             }
+            while (AutoSavePreferences && CanSaveChrome);
 
             ChromeDirty = true;
-            ChromeDirtyText = "Chrome 账号顺序或隐藏状态尚未保存。";
-            ReportSaveFailure(result.Error!.UserMessage);
+            ChromeDirtyText = "保存期间又有新的 Chrome 修改，最新修改尚未保存。";
         }
         finally
         {
@@ -561,38 +566,41 @@ internal sealed class MainViewModel : ViewModelBase
         }
 
         _otherSaving = true;
-        var submittedVersion = _otherEditVersion;
-        var preferences = BuildOtherPreferences();
         try
         {
-            var result = _configRepository is IScopedConfigRepository scoped
-                ? await scoped.SaveOtherBrowserPreferencesAsync(
-                    preferences,
-                    OtherItems.Select(item => item.Id).ToArray(),
-                    CancellationToken.None).ConfigureAwait(true)
-                : await _configRepository.SaveOtherBrowserPreferencesAsync(
-                    preferences,
-                    CancellationToken.None).ConfigureAwait(true);
-            if (result.IsSuccess)
+            // Coalesce edits made during a pending automatic save. Never retry failed writes.
+            do
             {
+                var submittedVersion = _otherEditVersion;
+                var preferences = BuildOtherPreferences();
+                var result = _configRepository is IScopedConfigRepository scoped
+                    ? await scoped.SaveOtherBrowserPreferencesAsync(
+                        preferences,
+                        OtherItems.Select(item => item.Id).ToArray(),
+                        CancellationToken.None).ConfigureAwait(true)
+                    : await _configRepository.SaveOtherBrowserPreferencesAsync(
+                        preferences,
+                        CancellationToken.None).ConfigureAwait(true);
+                if (!result.IsSuccess)
+                {
+                    OtherDirty = true;
+                    OtherDirtyText = "其他浏览器顺序或隐藏状态尚未保存。";
+                    ReportSaveFailure(result.Error!.UserMessage);
+                    return;
+                }
+
                 _currentConfig = result.Value!;
                 if (submittedVersion == _otherEditVersion)
                 {
                     OtherDirty = false;
                     OtherDirtyText = "其他浏览器设置已保存。";
+                    return;
                 }
-                else
-                {
-                    OtherDirty = true;
-                    OtherDirtyText = "保存期间又有新的其他浏览器修改，最新修改尚未保存。";
-                }
-
-                return;
             }
+            while (AutoSavePreferences && CanSaveOther);
 
             OtherDirty = true;
-            OtherDirtyText = "其他浏览器顺序或隐藏状态尚未保存。";
-            ReportSaveFailure(result.Error!.UserMessage);
+            OtherDirtyText = "保存期间又有新的其他浏览器修改，最新修改尚未保存。";
         }
         finally
         {
@@ -811,8 +819,11 @@ internal sealed class MainViewModel : ViewModelBase
                 return;
             }
 
-            await _pickerDialogService.ShowAsync(plan).ConfigureAwait(true);
-            await RefreshAsync().ConfigureAwait(true);
+            // A settings request only returns to the existing editor. Nothing was saved.
+            if (await _pickerDialogService.ShowAsync(plan).ConfigureAwait(true) != PickerExit.OpenManagement)
+            {
+                await RefreshAsync().ConfigureAwait(true);
+            }
         }
         finally
         {

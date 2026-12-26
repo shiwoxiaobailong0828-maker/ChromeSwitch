@@ -1,44 +1,49 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Xiaomi HyperOS-style frosted glass, light: airy cool-to-warm glass sheen over
-       low-alpha system acrylic, luminous borderless-feeling white cards with soft
-       specular rims, Xiaomi orange accent. -->
   <SolidColorBrush x:Key="WindowBackgroundBrush" Color="Transparent" />
-  <!-- Opaque fallback used when acrylic is unavailable, and for popup surfaces
-       (ComboBox dropdown) that have no acrylic behind them. -->
-  <SolidColorBrush x:Key="WindowFallbackBrush" Color="#F5F5F7" />
-  <LinearGradientBrush x:Key="AmbientGlassBrush" StartPoint="0,0.06" EndPoint="1,0.94">
-    <GradientStop Color="#7AC8E8F2" Offset="0.0" />
-    <GradientStop Color="#5EF2F3F7" Offset="0.46" />
-    <GradientStop Color="#78FDDBC0" Offset="1.0" />
+  <SolidColorBrush x:Key="WindowFallbackBrush" Color="#FFF3E6" />
+  <!-- Warm diagonal light, with cool reflections at opposite corners.
+       Keep the gradient endpoints tinted even at zero alpha. -->
+  <LinearGradientBrush x:Key="AmbientGlassBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#B7FFB577" Offset="0" />
+    <GradientStop Color="#A8FFF0D9" Offset="0.47" />
+    <GradientStop Color="#B5FFB175" Offset="1" />
   </LinearGradientBrush>
-  <SolidColorBrush x:Key="WindowBorderBrush" Color="#B3FFFFFF" />
-  <SolidColorBrush x:Key="HeaderPillBrush" Color="#B3FFFFFF" />
-  <SolidColorBrush x:Key="FooterBackgroundBrush" Color="#1FFFFFFF" />
-  <SolidColorBrush x:Key="CardBackgroundBrush" Color="#B8FFFFFF" />
-  <SolidColorBrush x:Key="CardBorderBrush" Color="#D9FFFFFF" />
-  <SolidColorBrush x:Key="CardSubBackgroundBrush" Color="#73FFFFFF" />
-  <SolidColorBrush x:Key="CardHoverBrush" Color="#DEFFFFFF" />
-  <SolidColorBrush x:Key="CardSelectedBrush" Color="#EBFFF3E7" />
-  <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#FF6900" />
-  <SolidColorBrush x:Key="ControlFillBrush" Color="#C2FFFFFF" />
+  <RadialGradientBrush x:Key="GlassSkyBrush" Center="1,0" GradientOrigin="1,0" RadiusX="0.8" RadiusY="0.7">
+    <GradientStop Color="#A084C7CD" Offset="0" />
+    <GradientStop Color="#0084C7CD" Offset="1" />
+  </RadialGradientBrush>
+  <RadialGradientBrush x:Key="GlassMintBrush" Center="0,1" GradientOrigin="0,1" RadiusX="0.78" RadiusY="0.74">
+    <GradientStop Color="#A898D6C7" Offset="0" />
+    <GradientStop Color="#0098D6C7" Offset="1" />
+  </RadialGradientBrush>
+  <SolidColorBrush x:Key="WindowBorderBrush" Color="#D9FFFFFF" />
+  <SolidColorBrush x:Key="HeaderPillBrush" Color="#A8FFFFFF" />
+  <SolidColorBrush x:Key="FooterBackgroundBrush" Color="#0AFFFFFF" />
+  <SolidColorBrush x:Key="CardBackgroundBrush" Color="#90FFFCF8" />
+  <SolidColorBrush x:Key="CardBorderBrush" Color="#BFFFFFFF" />
+  <SolidColorBrush x:Key="CardSubBackgroundBrush" Color="#54FFFFFF" />
+  <SolidColorBrush x:Key="CardHoverBrush" Color="#CEFFFFFF" />
+  <SolidColorBrush x:Key="CardSelectedBrush" Color="#BAFFF8EE" />
+  <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#F27127" />
+  <SolidColorBrush x:Key="ControlFillBrush" Color="#B8FFFFFF" />
   <SolidColorBrush x:Key="ControlHoverBrush" Color="#EDFFFFFF" />
   <SolidColorBrush x:Key="GhostHoverBrush" Color="#6BFFFFFF" />
   <SolidColorBrush x:Key="BorderBrush" Color="#B3FFFFFF" />
-  <SolidColorBrush x:Key="DividerBrush" Color="#12000000" />
-  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#18181B" />
-  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5C5F66" />
-  <SolidColorBrush x:Key="TextMutedBrush" Color="#71747C" />
-  <SolidColorBrush x:Key="AccentBrush" Color="#FF6900" />
-  <SolidColorBrush x:Key="AccentHoverBrush" Color="#F25C00" />
-  <SolidColorBrush x:Key="AccentSubtleBrush" Color="#21FF6900" />
-  <SolidColorBrush x:Key="AccentTextBrush" Color="#E65700" />
+  <SolidColorBrush x:Key="DividerBrush" Color="#22321D10" />
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#251F1B" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#51483F" />
+  <SolidColorBrush x:Key="TextMutedBrush" Color="#61584F" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#E96620" />
+  <SolidColorBrush x:Key="AccentHoverBrush" Color="#C75014" />
+  <SolidColorBrush x:Key="AccentSubtleBrush" Color="#27E86417" />
+  <SolidColorBrush x:Key="AccentTextBrush" Color="#A83F08" />
   <SolidColorBrush x:Key="KeycapBackgroundBrush" Color="#99FFFFFF" />
   <SolidColorBrush x:Key="KeycapBorderBrush" Color="#17000000" />
-  <SolidColorBrush x:Key="KeycapTextBrush" Color="#5C5F66" />
+  <SolidColorBrush x:Key="KeycapTextBrush" Color="#51483F" />
   <SolidColorBrush x:Key="KeycapSoftBackgroundBrush" Color="#0E000000" />
-  <SolidColorBrush x:Key="KeycapSoftTextBrush" Color="#6E717A" />
-  <SolidColorBrush x:Key="CheckboxBorderBrush" Color="#26000000" />
+  <SolidColorBrush x:Key="KeycapSoftTextBrush" Color="#594D43" />
+  <SolidColorBrush x:Key="CheckboxBorderBrush" Color="#55392B20" />
   <SolidColorBrush x:Key="AvatarRingBrush" Color="#B3FFFFFF" />
   <SolidColorBrush x:Key="DangerBrush" Color="#D93025" />
   <SolidColorBrush x:Key="DangerSubtleBrush" Color="#1AD93025" />

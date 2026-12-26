@@ -27,7 +27,7 @@ internal sealed class PickerDialogService : IPickerDialogService
         _iconExtractor = iconExtractor ?? throw new ArgumentNullException(nameof(iconExtractor));
     }
 
-    public async Task ShowAsync(StartupPlan plan)
+    public async Task<PickerExit> ShowAsync(StartupPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Kind != StartupPlanKind.ShowPicker || plan.Session is null || plan.Catalog is null)
@@ -59,16 +59,19 @@ internal sealed class PickerDialogService : IPickerDialogService
         var owner = plan.Session.Origin == PickerOrigin.ManagementPreview
             ? Application.Current.MainWindow
             : null;
-        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closed = new TaskCompletionSource<PickerExit>(TaskCreationOptions.RunContinuationsAsynchronously);
         viewModel.Finished += (_, _) => window.RequestClose();
-        window.Closed += (_, _) => closed.TrySetResult(true);
+        window.Closed += (_, _) => closed.TrySetResult(viewModel.Exit);
         owner?.Hide();
-        window.Show();
-        await closed.Task.ConfigureAwait(true);
-        if (owner is not null)
+        try
         {
-            owner.Show();
-            owner.Activate();
+            window.Show();
+            return await closed.Task.ConfigureAwait(true);
+        }
+        finally
+        {
+            owner?.Show();
+            owner?.Activate();
         }
     }
 }

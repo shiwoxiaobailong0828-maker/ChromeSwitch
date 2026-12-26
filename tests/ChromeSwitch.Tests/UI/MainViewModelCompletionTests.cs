@@ -1,4 +1,5 @@
 using ChromeSwitch.Core.Models;
+using ChromeSwitch.UI.Services;
 using ChromeSwitch.UI.ViewModels;
 using Xunit;
 
@@ -6,6 +7,59 @@ namespace ChromeSwitch.Tests.Ui;
 
 public sealed class MainViewModelCompletionTests
 {
+    [Fact]
+    public async Task 预览齿轮返回原编辑器并保留未保存规则()
+    {
+        var context = new MainTestContext();
+        await context.ViewModel.InitializeAsync();
+        context.ViewModel.NewRule();
+        var editor = context.ViewModel.EditorRule!;
+        editor.EditHost = "draft.example";
+        context.PickerDialogs.Exit = PickerExit.OpenManagement;
+
+        await context.ViewModel.PreviewAsync();
+
+        Assert.Single(context.PickerDialogs.Plans);
+        Assert.Equal(1, context.Config.LoadCalls);
+        Assert.Same(editor, context.ViewModel.EditorRule);
+        Assert.Equal("draft.example", editor.EditHost);
+        Assert.Equal(0, context.Rules.UpsertCalls);
+    }
+
+    [Fact]
+    public async Task 自动保存期间连续修改会合并为最后一次写入()
+    {
+        var context = new MainTestContext();
+        var vm = context.ViewModel;
+        await vm.InitializeAsync();
+        vm.AutoSavePreferences = true;
+        var pending = new TaskCompletionSource<OperationResult<AppConfig>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        context.Config.SaveChromeHandler = _ => pending.Task;
+        context.Config.SaveOtherHandler = _ => pending.Task;
+
+        vm.SetChromeHidden(vm.ChromeItems[0], true);
+        vm.SetOtherHidden(vm.OtherItems[0], true);
+        var chrome = vm.SaveChromeAsync();
+        var other = vm.SaveOtherAsync();
+        vm.SetChromeHidden(vm.ChromeItems[0], false);
+        vm.SetChromeHidden(vm.ChromeItems[1], true);
+        vm.SetOtherHidden(vm.OtherItems[0], false);
+        await vm.SaveChromeAsync();
+        await vm.SaveOtherAsync();
+        context.Config.SaveChromeHandler = null;
+        context.Config.SaveOtherHandler = null;
+        pending.SetResult(OperationResult<AppConfig>.Success(AppConfig.Empty));
+        await Task.WhenAll(chrome, other);
+
+        Assert.Equal(2, context.Config.SaveChromeCalls);
+        Assert.Equal(2, context.Config.SaveOtherCalls);
+        Assert.Equal(["Profile 1"], context.Config.SavedChrome!.Hidden);
+        Assert.Empty(context.Config.SavedOther!.Hidden);
+        Assert.False(vm.ChromeDirty);
+        Assert.False(vm.OtherDirty);
+    }
+
     [Fact]
     public async Task 预览完成后配置规则目录和注册状态全部刷新()
     {

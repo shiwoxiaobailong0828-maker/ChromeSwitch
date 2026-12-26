@@ -22,11 +22,10 @@ public partial class MainWindow : Window
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
-        NoiseOverlay.Background = Styles.FrostedNoise.Brush;
+        GlassLayer.Background = Styles.FrostedNoise.Brush;
         Interop.AcrylicBackdrop.Apply(this, Styles.ThemeManager.IsDarkTheme);
         DataContext = viewModel;
         ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
-        SourceInitialized += (_, _) => Styles.ThemeManager.ApplyWindowChromeAttributes(this);
         StateChanged += (_, _) => UpdateWindowChromeState();
         Loaded += async (_, _) =>
         {
@@ -55,10 +54,23 @@ public partial class MainWindow : Window
 
     private async void CycleTheme_Click(object sender, RoutedEventArgs e)
     {
-        Styles.ThemeManager.CycleTheme();
-        ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
-        await LoadCatalogImagesAsync();
-        await _viewModel.PersistThemeAsync(Styles.ThemeManager.ModeConfigValue);
+        if (sender is not Button button || !button.IsEnabled)
+        {
+            return;
+        }
+
+        button.IsEnabled = false;
+        try
+        {
+            Styles.ThemeManager.CycleTheme();
+            ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
+            await _viewModel.PersistThemeAsync(Styles.ThemeManager.ModeConfigValue);
+            await LoadCatalogImagesAsync();
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
     }
 
     private async void StripTracking_Click(object sender, RoutedEventArgs e)
@@ -215,9 +227,9 @@ public partial class MainWindow : Window
 
     private async void ChromeHidden_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox { DataContext: CatalogItemViewModel item })
+        if (sender is CheckBox { DataContext: CatalogItemViewModel item } checkBox)
         {
-            _viewModel.SetChromeHidden(item, item.IsHidden);
+            _viewModel.SetChromeHidden(item, checkBox.IsChecked == true);
             if (_viewModel.AutoSavePreferences)
             {
                 await _viewModel.SaveChromeAsync();
@@ -227,9 +239,9 @@ public partial class MainWindow : Window
 
     private async void OtherHidden_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox { DataContext: CatalogItemViewModel item })
+        if (sender is CheckBox { DataContext: CatalogItemViewModel item } checkBox)
         {
-            _viewModel.SetOtherHidden(item, item.IsHidden);
+            _viewModel.SetOtherHidden(item, checkBox.IsChecked == true);
             if (_viewModel.AutoSavePreferences)
             {
                 await _viewModel.SaveOtherAsync();

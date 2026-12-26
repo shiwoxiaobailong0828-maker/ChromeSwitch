@@ -37,15 +37,8 @@
       <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1" />
     </Border.RenderTransform>
     <Grid>
-      <!-- Ambient cool-to-warm sheen + micro frosted noise so even plain white/gray
-           backgrounds behind acrylic read as airy HyperOS frosted glass. -->
-      <Border CornerRadius="7"
-              Background="{DynamicResource AmbientGlassBrush}"
-              IsHitTestVisible="False" />
-      <Border x:Name="NoiseOverlay"
-              CornerRadius="7"
-              Opacity="0.24"
-              IsHitTestVisible="False" />
+      <Control x:Name="GlassLayer" Template="{StaticResource GlassSurface}"
+               Focusable="False" IsHitTestVisible="False" />
       <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
@@ -99,74 +92,81 @@
                      Margin="9,0,10,0" />
         </StackPanel>
 
-        <!-- Target Host Pill + Source App Pill -->
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-          <Border Background="{DynamicResource HeaderPillBrush}"
-                  BorderThickness="0"
-                  CornerRadius="12"
-                  Padding="10,4.5"
+        <!-- The host gets the remaining space, never the caption buttons' hit area. -->
+        <Border Grid.Column="1"
+                HorizontalAlignment="Left"
+                Background="{DynamicResource HeaderPillBrush}"
+                CornerRadius="13"
+                Padding="10,5"
+                Margin="0,0,6,0"
+                VerticalAlignment="Center"
+                ToolTip="{Binding DisplayUrl}">
+          <DockPanel>
+            <Path Data="{StaticResource IconGlobe}"
+                  Stroke="{DynamicResource AccentTextBrush}"
+                  StrokeThickness="1.4"
+                  Width="13" Height="13"
+                  Stretch="Uniform"
                   VerticalAlignment="Center"
-                  ToolTip="{Binding DisplayUrl}">
-            <Border.Effect>
-              <DropShadowEffect BlurRadius="8" ShadowDepth="1" Direction="270" Opacity="0.05" Color="{DynamicResource ShadowColor}" />
-            </Border.Effect>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Path Data="{StaticResource IconGlobe}"
-                    Stroke="{DynamicResource AccentTextBrush}"
-                    StrokeThickness="1.4"
-                    Width="13"
-                    Height="13"
-                    Stretch="Uniform"
-                    VerticalAlignment="Center"
-                    Margin="0,0,6,0" />
-              <TextBlock Text="{Binding Host}"
-                         FontSize="12.5"
-                         FontWeight="SemiBold"
-                         MaxWidth="156"
-                         Foreground="{DynamicResource TextPrimaryBrush}"
-                         Style="{StaticResource TrimmedText}"
-                         VerticalAlignment="Center" />
-            </StackPanel>
-          </Border>
-          <Border Background="{DynamicResource AccentSubtleBrush}"
-                  CornerRadius="7"
-                  Padding="7,3"
-                  Margin="6,0,0,0"
-                  VerticalAlignment="Center"
-                  Visibility="{Binding HasSourceAppBadge,Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{Binding SourceAppBadge}"
-                       FontSize="11.5"
+                  Margin="0,0,6,0" />
+            <TextBlock Text="{Binding Host}"
+                       FontSize="12.5"
                        FontWeight="SemiBold"
-                       MaxWidth="86"
+                       Foreground="{DynamicResource TextPrimaryBrush}"
                        Style="{StaticResource TrimmedText}"
-                       Foreground="{DynamicResource AccentTextBrush}" />
-          </Border>
-        </StackPanel>
+                       VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
 
-        <!-- Custom Top-Right Close Button -->
-        <Button Grid.Column="2"
-                Style="{StaticResource CloseIconButton}"
-                Click="Cancel_Click"
-                ToolTip="取消并关闭 (Esc)"
-                shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button x:Name="ManagementButton"
+                  Width="32" Height="32" Margin="0,0,3,0"
+                  Style="{StaticResource CaptionIconButton}"
+                  Cursor="Hand"
+                  IsEnabled="{Binding CanOpenManagement}"
+                  Click="Management_Click"
+                  ToolTip="进入管理中心，不打开当前链接 (Ctrl+,)"
+                  AutomationProperties.Name="打开 ChromeSwitch 管理中心"
+                  AutomationProperties.AcceleratorKey="Ctrl+,">
+            <Path Data="{StaticResource IconSettings}"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                  StrokeThickness="1.5" StrokeLineJoin="Round"
+                  Stretch="Uniform" Width="17" Height="17" />
+          </Button>
+          <Button Style="{StaticResource CloseIconButton}"
+                  Click="Cancel_Click"
+                  AutomationProperties.Name="取消并关闭"
+                  ToolTip="取消并关闭 (Esc)" />
+        </StackPanel>
       </Grid>
 
       <!-- Row 1: Subtle URL Path Preview + Tracking Clean Indicator -->
       <Grid Grid.Row="1"
             Margin="20,0,20,8"
-            Visibility="{Binding HasPathPreview,Converter={StaticResource BoolToVisibility}}">
+            Visibility="{Binding ShowUrlDetails,Converter={StaticResource BoolToVisibility}}">
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBlock Text="{Binding PathPreview}"
+        <Border Background="{DynamicResource AccentSubtleBrush}"
+                CornerRadius="7" Padding="7,3" Margin="0,0,7,0"
+                Visibility="{Binding HasSourceAppBadge,Converter={StaticResource BoolToVisibility}}">
+          <TextBlock Text="{Binding SourceAppBadge}"
+                     ToolTip="{Binding SourceAppBadge}"
+                     FontSize="11.5" FontWeight="SemiBold" MaxWidth="130"
+                     Style="{StaticResource TrimmedText}"
+                     Foreground="{DynamicResource AccentTextBrush}" />
+        </Border>
+        <TextBlock Grid.Column="1" Text="{Binding PathPreview}"
                    FontFamily="{StaticResource MonoFontFamily}"
                    FontSize="11.5"
                    Foreground="{DynamicResource TextMutedBrush}"
                    Style="{StaticResource TrimmedText}"
                    VerticalAlignment="Center"
                    ToolTip="{Binding DisplayUrl}" />
-        <Border Grid.Column="1"
+        <Border Grid.Column="2"
                 Background="{DynamicResource AccentSubtleBrush}"
                 CornerRadius="6"
                 Padding="6,1.5"
@@ -198,10 +198,12 @@
               BorderBrush="{DynamicResource WarningBorderBrush}"
               BorderThickness="1"
               Visibility="{Binding HasNotice,Converter={StaticResource BoolToVisibility}}">
-        <TextBlock Text="{Binding Notice}"
-                   FontSize="12.5"
-                   Foreground="{DynamicResource WarningTextBrush}"
-                   TextWrapping="Wrap" />
+        <ScrollViewer MaxHeight="76" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <TextBlock Text="{Binding Notice}"
+                     FontSize="12.5"
+                     Foreground="{DynamicResource WarningTextBrush}"
+                     TextWrapping="Wrap" />
+        </ScrollViewer>
       </Border>
 
       <!-- Row 4: Chrome Account Cards -->
@@ -248,7 +250,7 @@
                                  Visibility="{Binding HasSubtitle,Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
 
-                    <!-- Right-Aligned Number Badge (solid Xiaomi orange when selected) -->
+                    <!-- Right-aligned number badge -->
                     <Border Grid.Column="2">
                       <Border.Style>
                         <Style TargetType="Border" BasedOn="{StaticResource KeycapBadge}">

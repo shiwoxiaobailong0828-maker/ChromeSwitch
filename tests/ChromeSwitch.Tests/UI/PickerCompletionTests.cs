@@ -1,6 +1,7 @@
 using ChromeSwitch.Core.Models;
 using ChromeSwitch.Core.Services;
 using ChromeSwitch.UI.Input;
+using ChromeSwitch.UI.Services;
 using ChromeSwitch.UI.ViewModels;
 using Xunit;
 
@@ -130,9 +131,83 @@ public sealed class PickerCompletionTests
         var preview = CreateContext(CatalogSnapshot.Empty, PickerOrigin.ManagementPreview);
 
         Assert.True(external.ViewModel.ShowEmptyState);
-        Assert.Contains("退出", external.ViewModel.EmptyHint);
+        Assert.Contains("齿轮", external.ViewModel.EmptyHint);
+        external.ViewModel.OpenManagement();
+        Assert.Equal(PickerExit.OpenManagement, external.ViewModel.Exit);
         Assert.Contains("返回管理", preview.ViewModel.EmptyHint);
         Assert.Null(external.ViewModel.SelectedItem);
+    }
+
+    [Theory]
+    [InlineData(PickerOrigin.ExternalUrl)]
+    [InlineData(PickerOrigin.ManagementPreview)]
+    public async Task 齿轮只结束一次选号且不会提交链接或剪贴板(PickerOrigin origin)
+    {
+        var context = CreateContext(CatalogWithBoth, origin);
+        var picker = context.ViewModel;
+        picker.RememberHost = true;
+        var completions = new List<PickerFinishedEventArgs>();
+        picker.Finished += (_, result) => completions.Add(result);
+
+        Assert.True(picker.CanOpenManagement);
+        picker.OpenManagement();
+        picker.Cancel();
+        picker.OpenManagement();
+        await picker.OpenSelectedAsync();
+        await picker.CopyAsync();
+
+        Assert.Equal(PickerExit.OpenManagement, picker.Exit);
+        Assert.Equal(PickerState.Cancelled, picker.State);
+        Assert.False(picker.CanOpenManagement);
+        Assert.False(Assert.Single(completions).RulesChanged);
+        Assert.Empty(context.Links.Calls);
+        Assert.Empty(context.Clipboard.Texts);
+    }
+
+    [Fact]
+    public async Task 正在启动时齿轮不能改变本次操作()
+    {
+        var context = CreateContext(CatalogWithBoth, PickerOrigin.ExternalUrl);
+        var pending = new TaskCompletionSource<OperationResult<LinkCompletion>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        context.Links.Handler = (_, _, _, _) => pending.Task;
+        var opening = context.ViewModel.OpenSelectedAsync();
+        Assert.False(context.ViewModel.CanOpenManagement);
+        context.ViewModel.OpenManagement();
+        pending.SetResult(context.Links.Result);
+        await opening;
+
+        Assert.Equal(PickerState.Completed, context.ViewModel.State);
+        Assert.Equal(PickerExit.Close, context.ViewModel.Exit);
+        Assert.Single(context.Links.Calls);
+    }
+
+    [Fact]
+    public async Task 收起其他浏览器后回车不会打开已隐藏的选中项()
+    {
+        var context = CreateContext(CatalogWithBoth, PickerOrigin.ExternalUrl);
+        var picker = context.ViewModel;
+        picker.OpenSearch();
+        picker.SearchText = "firefox";
+        picker.CloseSearch();
+        Assert.True(picker.ShowOtherItems);
+        Assert.Equal("Firefox", picker.SelectedItem!.Id);
+
+        picker.ToggleOtherExpanded();
+        Assert.False(picker.ShowOtherItems);
+        await picker.OpenSelectedAsync();
+        Assert.Equal("Default", Assert.Single(context.Links.Calls).Target.Id);
+    }
+
+    [Fact]
+    public async Task 无痕快捷键不会在搜索无结果时打开其他账号()
+    {
+        var context = CreateContext(CatalogWithBoth, PickerOrigin.ExternalUrl);
+        context.ViewModel.OpenSearch();
+        context.ViewModel.SearchText = "no-match";
+        Assert.False(context.ViewModel.CanPrivateSelected);
+        await context.ViewModel.OpenPrivateAsync();
+        Assert.Empty(context.Links.Calls);
     }
 
     private static CatalogSnapshot CatalogWithBoth => new(

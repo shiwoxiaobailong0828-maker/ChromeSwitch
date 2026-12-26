@@ -33,15 +33,8 @@
           CornerRadius="{StaticResource WindowRadius}"
           Background="{DynamicResource WindowBackgroundBrush}">
     <Grid>
-      <!-- Ambient cool-to-warm frosted sheen + micro grain noise -->
-      <Border CornerRadius="7"
-              Background="{DynamicResource AmbientGlassBrush}"
-              IsHitTestVisible="False" />
-      <Border x:Name="NoiseOverlay"
-              CornerRadius="7"
-              Opacity="0.24"
-              IsHitTestVisible="False" />
-
+      <Control x:Name="GlassLayer" Template="{StaticResource GlassSurface}"
+               Focusable="False" IsHitTestVisible="False" />
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="38" />
@@ -180,11 +173,13 @@
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
             <CheckBox Content="净化追踪参数"
                       IsChecked="{Binding StripTrackingParameters}"
+                      IsEnabled="{Binding CanSaveConfig}"
                       Click="StripTracking_Click"
                       ToolTip="打开或复制链接时自动移除 utm_*、fbclid、gclid、spm 等追踪参数"
                       Margin="0,0,14,0" />
             <CheckBox Content="即时自动保存"
                       IsChecked="{Binding AutoSavePreferences}"
+                      IsEnabled="{Binding CanSaveConfig}"
                       Click="AutoSave_Click"
                       ToolTip="调整账号顺序或隐藏状态后立即写入 config.json" />
           </StackPanel>
@@ -274,7 +269,7 @@
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Visibility="{Binding HasSubtitle,Converter={StaticResource BoolToVisibility}}" />
                         <CheckBox Content="在选号弹窗中隐藏"
-                                  IsChecked="{Binding IsHidden}"
+                                  IsChecked="{Binding IsHidden, Mode=OneWay}"
                                   Click="ChromeHidden_Click"
                                   Margin="0,6,0,0" />
                       </StackPanel>
@@ -336,7 +331,7 @@
                                    Style="{StaticResource TrimmedText}"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
                         <CheckBox Content="在选号弹窗中隐藏"
-                                  IsChecked="{Binding IsHidden}"
+                                  IsChecked="{Binding IsHidden, Mode=OneWay}"
                                   Click="OtherHidden_Click"
                                   Margin="0,6,0,0" />
                       </StackPanel>

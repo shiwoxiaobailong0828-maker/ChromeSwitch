@@ -1,6 +1,7 @@
 using System.Windows.Controls;
 using System.Windows.Data;
 using ChromeSwitch.Core.Models;
+using ChromeSwitch.UI.Services;
 using ChromeSwitch.UI.ViewModels;
 using Xunit;
 
@@ -74,7 +75,7 @@ public sealed class BindingContractTests
         {
             if (System.Windows.Application.Current is null) { _ = new ChromeSwitch.App(); }
             var url = new ChromeSwitch.Core.Services.UrlValidator(
-                new ChromeSwitch.Core.Services.HostNameNormalizer()).Validate("https://github.com/openai");
+                new ChromeSwitch.Core.Services.HostNameNormalizer()).Validate("https://a-long-subdomain-for-header-layout.example.com/openai");
             var catalog = new CatalogSnapshot(
                 [new ChromeProfile("Default", "主力账号", "work@example.com", null)],
                 [new OtherBrowser("Edge", "Microsoft Edge", @"C:\Edge\msedge.exe")],
@@ -82,6 +83,8 @@ public sealed class BindingContractTests
                 [new OtherBrowser("Edge", "Microsoft Edge", @"C:\Edge\msedge.exe")],
                 [new OpenTarget(OpenTargetKind.ChromeProfile, "Default")]);
 
+            ChromeSwitch.UI.Styles.ThemeManager.ApplyFromConfig(null);
+            Assert.False(ChromeSwitch.UI.Styles.ThemeManager.IsDarkTheme);
             foreach (var mode in new[]
                      {
                          ChromeSwitch.UI.Styles.AppThemeMode.Dark,
@@ -104,6 +107,14 @@ public sealed class BindingContractTests
                 pickerRoot.Measure(new System.Windows.Size(376, 560));
                 pickerRoot.Arrange(new System.Windows.Rect(0, 0, 376, pickerRoot.DesiredSize.Height));
                 Assert.True(pickerRoot.DesiredSize.Height > 120);
+                var settings = Assert.IsType<Button>(picker.FindName("ManagementButton"));
+                Assert.True(settings.ActualWidth >= 30);
+                var point = settings.TranslatePoint(new System.Windows.Point(), pickerRoot);
+                Assert.InRange(point.X + settings.ActualWidth, 0, pickerRoot.ActualWidth);
+                Assert.NotNull(picker.FindResource("GlassSkyBrush"));
+                Assert.NotNull(picker.FindResource("GlassMintBrush"));
+                settings.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(PickerExit.OpenManagement, pickerVm.Exit);
 
                 var mainContext = new MainTestContext();
                 var main = new ChromeSwitch.UI.Views.MainWindow(mainContext.ViewModel);

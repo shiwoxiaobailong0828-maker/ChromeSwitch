@@ -30,10 +30,9 @@ public partial class PickerWindow : Window
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _iconExtractor = iconExtractor ?? throw new ArgumentNullException(nameof(iconExtractor));
         InitializeComponent();
-        NoiseOverlay.Background = Styles.FrostedNoise.Brush;
+        GlassLayer.Background = Styles.FrostedNoise.Brush;
         Interop.AcrylicBackdrop.Apply(this, Styles.ThemeManager.IsDarkTheme);
         DataContext = viewModel;
-        SourceInitialized += (_, _) => Styles.ThemeManager.ApplyWindowChromeAttributes(this);
         Loaded += OnLoaded;
         Activated += OnActivated;
         Deactivated += OnDeactivated;
@@ -135,6 +134,13 @@ public partial class PickerWindow : Window
     {
         if (!IsActive || _viewModel.State != PickerState.Selecting)
         {
+            return;
+        }
+
+        if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            _viewModel.OpenManagement();
             return;
         }
 
@@ -254,6 +260,8 @@ public partial class PickerWindow : Window
     {
         await _viewModel.CopyAsync();
     }
+
+    private void Management_Click(object sender, RoutedEventArgs e) => _viewModel.OpenManagement();
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => _viewModel.Cancel();
 

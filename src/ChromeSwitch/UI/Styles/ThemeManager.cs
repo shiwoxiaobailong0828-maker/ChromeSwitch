@@ -1,6 +1,4 @@
-using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
 using Microsoft.Win32;
 
 namespace ChromeSwitch.UI.Styles;
@@ -14,18 +12,12 @@ internal enum AppThemeMode
 
 internal static class ThemeManager
 {
-    private const int DwmwaUseImmersiveDarkMode = 20;
-    private const int DwmwaWindowCornerPreference = 33;
-    private const int DwmwcpRound = 2;
-
     private static readonly Uri LightThemeUri = new("/ChromeSwitch;component/UI/Styles/Theme.Light.xaml", UriKind.Relative);
     private static readonly Uri DarkThemeUri = new("/ChromeSwitch;component/UI/Styles/Theme.Dark.xaml", UriKind.Relative);
 
-    internal static AppThemeMode CurrentMode { get; private set; } = AppThemeMode.Dark;
+    internal static AppThemeMode CurrentMode { get; private set; } = AppThemeMode.Light;
 
-    internal static bool IsDarkTheme { get; private set; } = true;
-
-    internal static void ApplyDefaultTheme() => Apply(AppThemeMode.Dark);
+    internal static bool IsDarkTheme { get; private set; }
 
     internal static void ApplySystemTheme() => Apply(AppThemeMode.System);
 
@@ -36,7 +28,7 @@ internal static class ThemeManager
             "light" => AppThemeMode.Light,
             "system" => AppThemeMode.System,
             "dark" => AppThemeMode.Dark,
-            _ => AppThemeMode.Dark,
+            _ => AppThemeMode.Light,
         };
         Apply(mode);
     }
@@ -120,26 +112,10 @@ internal static class ThemeManager
         {
             foreach (Window window in app.Windows)
             {
-                ApplyWindowChromeAttributes(window);
                 // 亚克力 tint（Win10）/降级纯色跟随深浅；未 Apply 过的窗口内部直接忽略。
                 Interop.AcrylicBackdrop.Refresh(window, useDark);
             }
         }
-    }
-
-    internal static void ApplyWindowChromeAttributes(Window window)
-    {
-        ArgumentNullException.ThrowIfNull(window);
-        var handle = new WindowInteropHelper(window).Handle;
-        if (handle == IntPtr.Zero)
-        {
-            return;
-        }
-
-        var dark = IsDarkTheme ? 1 : 0;
-        _ = DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
-        var corner = DwmwcpRound;
-        _ = DwmSetWindowAttribute(handle, DwmwaWindowCornerPreference, ref corner, sizeof(int));
     }
 
     private static bool DetectSystemDarkTheme()
@@ -161,11 +137,4 @@ internal static class ThemeManager
 
         return false;
     }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(
-        IntPtr hwnd,
-        int dwAttribute,
-        ref int pvAttribute,
-        int cbAttribute);
 }

@@ -7,24 +7,9 @@ using System.Windows.Media;
 namespace ChromeSwitch.UI.Interop;
 
 /// <summary>
-/// 给窗口客户区加真毛玻璃（亚克力模糊）背景，保留原生标题栏/拖动/缩放/关闭按钮。
-///
-/// 路线（2026-12-25 实机修正）：
-/// 1. 首选 SetWindowCompositionAttribute 的 ACCENT_ENABLE_ACRYLICBLURBEHIND，
-///    tint 用低 alpha（浅约 45% / 深约 55%），壁纸颜色真透出来、是预览图那种
-///    毛玻璃。原先首选的 Win11 系统 backdrop（DWMSBT_TRANSIENTWINDOW）材质
-///    本身是高不透明的闷灰，实机整窗发灰、看不出透感，故降为次选。
-/// 2. accent 亚克力失败时（极旧系统等）：Win11 22H2+ 系统 backdrop 兜底。
-/// 3. 两条都失败：降级为主题的 WindowFallbackBrush 纯色，界面照常可用；
-///    主题切换时降级色同步更新。
-/// 注意：Windows「透明效果」开关关着时，亚克力会被系统渲染成实心色，
-/// 需在 设置&gt;个性化&gt;颜色 里打开透明效果。
-///
-/// 关键点：不使用 AllowsTransparency（那会丢窗口阴影和缩放边框），
-/// 而是把 HwndSource 的 CompositionTarget 背景设为透明，让 DWM 的模糊透出来；
-/// XAML 里窗口 Background 需为透明（主题 WindowBackgroundBrush 已设为 Transparent）。
-/// 无边框窗（如选号窗）需配合 WindowChrome GlassFrameThickness=-1 全玻璃框架，
-/// 否则 WindowChrome 会把框架延伸重置掉、亚克力铺不满客户区。
+/// DWM 模糊位于窗口内容之后。优先使用低透明度着色的亚克力，失败时尝试
+/// Win11 系统背景，最后使用主题实色底板。三种情况下都由 GlassSurface 叠加暖色。
+/// 保留原生窗口阴影与缩放边框，不启用 AllowsTransparency。
 /// </summary>
 internal static class AcrylicBackdrop
 {
@@ -40,11 +25,9 @@ internal static class AcrylicBackdrop
     private const int WcaAccentPolicy = 19;
     private const int AccentEnableAcrylicBlurBehind = 4;
 
-    // 亚克力 tint，格式为 ABGR（0xAABBGGRR）。alpha 压到更低以放大壁纸/底窗透感，
-    // 再叠窗口内极淡的冷暖高光渐变与微颗粒噪点（AmbientGlassBrush / FrostedNoise）：
-    // 浅色：#F7F8FA，alpha 约 26%（0x42）；深色：#14161A，alpha 约 42%（0x6B）。
-    private const int AcrylicTintLightAbgr = unchecked((int)0x42FAF8F7);
-    private const int AcrylicTintDarkAbgr = unchecked((int)0x6B1A1614);
+    // Native ABGR tint. Warm ivory (#FFF2E4) or charcoal (#201C1A).
+    private const int AcrylicTintLightAbgr = unchecked((int)0x58E4F2FF);
+    private const int AcrylicTintDarkAbgr = unchecked((int)0x801A1C20);
 
     private sealed class BackdropState
     {
@@ -161,8 +144,8 @@ internal static class AcrylicBackdrop
         }
 
         return new SolidColorBrush(isDarkTheme
-            ? Color.FromRgb(0x17, 0x18, 0x1C)
-            : Color.FromRgb(0xF5, 0xF5, 0xF7));
+            ? Color.FromRgb(0x21, 0x1E, 0x1C)
+            : Color.FromRgb(0xFF, 0xF3, 0xE6));
     }
 
     private static bool TryApplySystemBackdrop(IntPtr handle)
@@ -207,6 +190,10 @@ internal static class AcrylicBackdrop
                 SizeOfData = accentSize,
             };
             return SetWindowCompositionAttribute(handle, ref data);
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return false;
         }
         finally
         {

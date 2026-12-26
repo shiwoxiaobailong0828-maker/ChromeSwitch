@@ -18,7 +18,13 @@ internal interface IClipboardService
     OperationResult<bool> Copy(string originalText);
 }
 
+internal enum PickerExit
+{
+    Close,
+    OpenManagement,
+}
+
 internal interface IPickerDialogService
 {
-    Task ShowAsync(StartupPlan plan);
+    Task<PickerExit> ShowAsync(StartupPlan plan);
 }

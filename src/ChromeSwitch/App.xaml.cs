@@ -47,7 +47,6 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        ThemeManager.ApplyDefaultTheme();
         try
         {
             await RunStartupAsync().ConfigureAwait(true);
@@ -89,29 +88,25 @@ public partial class App : Application
             catalogService,
             parentInspector);
 
-        var configEarly = await configRepository.LoadAsync(CancellationToken.None).ConfigureAwait(true);
-        if (configEarly.IsSuccess && configEarly.Config.Theme is not null)
-        {
-            ThemeManager.ApplyFromConfig(configEarly.Config.Theme);
-        }
-
         var input = new CommandLineParser().Parse(_rawCommandLine, _arguments);
 
         if (input.Kind == StartupInputKind.ListTargets)
         {
-            await HandleListTargetsAsync(catalogService, configEarly.Config, input.JsonOutput).ConfigureAwait(true);
+            var config = await configRepository.LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            await HandleListTargetsAsync(catalogService, config.Config, input.JsonOutput).ConfigureAwait(true);
             Shutdown(0);
             return;
         }
 
         if (input.Kind == StartupInputKind.DirectOpen && input.DirectOpen is not null)
         {
+            var config = await configRepository.LoadAsync(CancellationToken.None).ConfigureAwait(true);
             var exitCode = await HandleDirectOpenAsync(
                 validator,
                 targetResolver,
                 launcher,
                 input.DirectOpen,
-                configEarly.Config.StripTrackingParameters).ConfigureAwait(true);
+                config.Config.StripTrackingParameters).ConfigureAwait(true);
             Shutdown(exitCode);
             return;
         }
@@ -146,13 +141,17 @@ public partial class App : Application
 
         var plan = await startupCoordinator.CreatePlanAsync(input, _shiftPressed, CancellationToken.None)
             .ConfigureAwait(true);
-        if (plan.ThemePreference is not null)
-        {
-            ThemeManager.ApplyFromConfig(plan.ThemePreference);
-        }
-
         switch (plan.Kind)
         {
+            case StartupPlanKind.ShowPicker:
+                ThemeManager.ApplyFromConfig(plan.ThemePreference);
+                if (await pickerDialogs.ShowAsync(plan).ConfigureAwait(true) == PickerExit.OpenManagement)
+                {
+                    goto case StartupPlanKind.ShowManagement;
+                }
+
+                Shutdown();
+                break;
             case StartupPlanKind.ShowManagement:
                 RegisterJumpList(paths.ExecutablePath);
                 await ShowManagementAsync(
@@ -166,10 +165,6 @@ public partial class App : Application
                     pickerDialogs,
                     dialogs,
                     directoryProbe).ConfigureAwait(true);
-                break;
-            case StartupPlanKind.ShowPicker:
-                await pickerDialogs.ShowAsync(plan).ConfigureAwait(true);
-                Shutdown();
                 break;
             case StartupPlanKind.SilentLaunch:
                 var launched = launcher.Launch(plan.LaunchRequest!);
@@ -349,6 +344,7 @@ public partial class App : Application
             dialogs,
             directoryProbe);
         await viewModel.InitializeAsync().ConfigureAwait(true);
+        ThemeManager.ApplyFromConfig(viewModel.ThemePreference);
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Closed += (_, _) => Shutdown();
