@@ -1,62 +1,70 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
+    paths: ['releases/v*.md']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag'
-        required: true
-        default: 'v1.0.0'
+        description: 'Optional tag, must match the project version'
+        required: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: chromeswitch-release
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check version and release notes
+        shell: pwsh
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          $project = [xml](Get-Content src/ChromeSwitch/ChromeSwitch.csproj -Raw)
+          $version = $project.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version' }
+          $tag = "v$version"
+          if ($env:REQUESTED_TAG -and $env:REQUESTED_TAG -cne $tag) { throw 'Tag does not match project version' }
+          if (!(Test-Path -LiteralPath "releases/$tag.md" -PathType Leaf)) { throw "Missing notes for $tag" }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Pin .NET 10 SDK (runner also ships .NET 11)
+      - name: Test release commit on .NET 10
         shell: pwsh
         run: |
           dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
           dotnet --version
+          dotnet test ChromeSwitch.sln --configuration Release --verbosity normal
 
       - name: Build single-file exe (project build script)
         shell: pwsh
         run: ./build.ps1
 
-      - name: Compose release notes
-        shell: pwsh
-        run: |
-          $info = Get-Content artifacts/build-info.json -Raw | ConvertFrom-Json
-          $notes = @"
-          首个正式版本。单文件自包含 ChromeSwitch.exe（Windows x64），无需安装 .NET 运行时，双击即可运行。纯离线、零遥测，仅只读本机 Chrome 账号显示名与头像，不触碰 Cookie、密码与历史记录。
-
-          SHA-256: $($info.executableSha256)
-          "@
-          [System.IO.File]::WriteAllText("$PWD/release-notes.md", $notes, [System.Text.UTF8Encoding]::new($false))
-
-      - name: Publish release
+      - name: Verify binary and publish a new release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          $tag = '${{ inputs.tag }}'
+          $tag = $env:RELEASE_TAG
           $exe = 'artifacts/publish/win-x64/ChromeSwitch.exe'
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $exe --clobber
-            if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed' }
-            gh release edit $tag --title "ChromeSwitch $tag" --notes-file release-notes.md
-            if ($LASTEXITCODE -ne 0) { throw 'gh release edit failed' }
-          } else {
-            gh release create $tag $exe --title "ChromeSwitch $tag" --notes-file release-notes.md --latest
-            if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
-          }
+          $info = Get-Content artifacts/build-info.json -Raw | ConvertFrom-Json
+          $version = (Get-Item $exe).VersionInfo.FileVersion
+          if ("v$version" -cne "$tag.0") { throw "Unexpected executable version $version" }
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $info.executableSha256) { throw 'Binary hash mismatch' }
+          $notes = Get-Content "releases/$tag.md" -Raw
+          $notes += "`nSHA-256: $($info.executableSha256)`n"
+          Set-Content -LiteralPath release-notes.md -Value $notes -Encoding utf8NoBOM
+          gh release create $tag $exe --target $env:GITHUB_SHA --title "ChromeSwitch $tag" --notes-file release-notes.md --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release creation failed. Existing releases will not be overwritten.' }

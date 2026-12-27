@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ChromeSwitch</AssemblyName>
+    <Version>1.3.0</Version>
     <RootNamespace>ChromeSwitch</RootNamespace>
     <StartupObject>ChromeSwitch.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
