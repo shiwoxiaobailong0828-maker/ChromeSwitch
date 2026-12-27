@@ -3,7 +3,11 @@
 轻量、纯离线、零后台驻留的 Windows 浏览器账号与多浏览器分流工具。  
 点击外部 `http/https` 链接时弹出紧凑选号窗，一键选择要使用的 **Google Chrome 账号（Profile）**、**Microsoft Edge / Chrome Beta / Canary 多通道账号**或其他已安装浏览器，并支持通配符域名、路径前缀与来源应用感知分流。
 
-## 核心特性（v1.2.0）
+**[下载最新 Windows x64 单文件版](https://github.com/shiwoxiaobailong0828-maker/ChromeSwitch/releases/latest/download/ChromeSwitch.exe)** · [v1.3.0 更新说明](releases/v1.3.0.md)
+
+升级时退出 ChromeSwitch，先备份同目录中的 `config.json` 和 `rules.json`（若有），只替换原位置的 `ChromeSwitch.exe`。保持路径不变即可沿用原注册信息。
+
+## 核心特性（v1.3.0）
 
 - **极简秒开 Command Palette 选号窗**：
   - 选号窗和管理中心共用暖橙毛玻璃背景。首次使用默认浅色，已有的深色、浅色或跟随系统偏好继续生效。Windows 关闭透明效果时仍保留暖色渐变，实际模糊随系统设置而变化。
@@ -16,10 +20,10 @@
   - 支持精确域名（`github.com`）、泛子域名（`*.company.com`）与 URL 路径前缀（`github.com/org/*`），优先匹配精确域名，其次匹配泛域名。同类规则中带匹配路径的优先，再按域名后缀长度和路径长度从长到短选择。按住 `Shift` 点击链接可临时跳过规则强制选号。
   - **来源应用感知分流（可选）**：零驻留检测父进程（如 `Feishu`、`WeChat`、`OUTLOOK`、`QQ`），默认安全高亮预选对应账号，也可设为静默直达。
   - 管理中心支持**头像/浏览器图标展示、拖拽排序、即时自动保存开关、规则搜索筛选与 JSON 导入/导出备份**，并在程序目录不可写时启动即预警。
-- **可选 URL 追踪参数净化**：开启后在打开与复制链接时自动移除 `utm_*`、`fbclid`、`gclid`、`spm` 等常见追踪参数。
+- **可选 URL 追踪参数净化**：开启后在打开与复制链接时自动移除 `utm_*`、`fbclid`、`gclid`、`spm` 等常见追踪参数，完整保留 `#` 后的网页路由和锚点。
 - **生态外挂与外部联动**：
   - **配套浏览器扩展**：见 [`extensions/chromeswitch-companion`](extensions/chromeswitch-companion/README.md)，在 Chrome/Edge 内一键唤起 `chromeswitch://pick?url=...` 换号重开（强制弹窗，绝不静默跳转）。
-  - **剪贴板直达 & 任务栏 Jump List**：支持 `ChromeSwitch.exe --clipboard` 提取剪贴板网址直接选号，任务栏右键菜单一键直达。
+  - **剪贴板直达 & 任务栏 Jump List**：支持 `ChromeSwitch.exe --clipboard` 提取剪贴板网址强制弹出选号窗，即使已有静默分流规则也会等待选择。也可通过任务栏右键菜单进入。
   - **效率启动器 / CLI 契约**：支持 `--list-targets [--json]` 与 `--open --target <id> [--kind chromeProfile|otherBrowser] [--incognito] <url>`，方便对接 PowerToys Run / Flow Launcher / AutoHotkey。
 - **便携绿色、纯离线、零驻留**：
   - 单文件自包含 `ChromeSwitch.exe`（Windows x64，无需安装 .NET 运行时），零联网、零遥测、零后台常驻进程（选完即退）。

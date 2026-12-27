@@ -52,6 +52,20 @@ jobs:
         shell: pwsh
         run: ./build.ps1
 
+      - name: Smoke-test the packaged CLI without opening a URL
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $exe = (Resolve-Path 'artifacts/publish/win-x64/ChromeSwitch.exe').Path
+          $output = Join-Path $env:RUNNER_TEMP 'chromeswitch-targets.json'
+          $process = Start-Process -FilePath $exe -ArgumentList '--list-targets','--json' -RedirectStandardOutput $output -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "CLI exited with $($process.ExitCode)" }
+          $json = Get-Content -LiteralPath $output -Raw
+          if (!$json -or !$json.TrimStart().StartsWith('[')) { throw 'No JSON array from packaged CLI' }
+          $null = ConvertFrom-Json -InputObject $json
+          Remove-Item -LiteralPath $output
+          Write-Host 'Packaged CLI returned a valid target list.'
+
       - name: Verify binary and publish a new release
         shell: pwsh
         env:

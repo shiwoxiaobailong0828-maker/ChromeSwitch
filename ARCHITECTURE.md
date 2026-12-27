@@ -280,8 +280,14 @@ UI 的 `IUserDialogService`、`IClipboardService`、`IPickerDialogService` 为�
 
 - 文件最大 4 MiB。
 - 不定义或采信 `exePath`、`command`、`arguments`、`shell`、`profilePath`、`url` 等执行字段。
-- 规则按 Ordinal 规范化 host 精确匹配，不支持子域、后缀、通配、正则、路径、查询或端口维度。
-- 同 host 出现多个原始项时，包括有效项与无效 target 项混合，该 host 全部退出自动匹配；显式 upsert 或原子改名才修复为唯一映射。
+- 规则按规范化的 host 和可选 pathPrefix 匹配。优先级依次为精确域名带路径、精确域名、通配域名带路径、通配域名。同级按域名后缀长度再按路径长度选择。路径使用 OrdinalIgnoreCase 比较，非 ASCII 字符与 URI 转义形式等价，编码的斜杠不作为分段符。
+- 同一规范化模式出现多个原始项时，包括有效项与无效 target 项混合，该模式全部退出自动匹配。显式覆盖、导入对应有效规则或原子改名可修复冲突。
+
+### 规则备份与刷新
+
+- 备份路径与当前程序、config.json 或 rules.json 路径重合时拒绝导出。导入只合并有效规则，按条目索引统计跳过数量，保留已有规则的位置和本地扩展字段。新增条目保留来源中的扩展字段。合并后整体验证，再原子写入并回读校验。
+- 保存、删除或导入后只刷新规则和相关提示，保留现有账号行、图片和未保存的排序。若新保存的规则不在筛选结果中，清空筛选并选中该规则。
+- 来源进程名只移除末尾的 `.exe`，内部点号保留。链接净化仅查看第一个 `#` 之前的查询串。
 
 ## 7. 兼容、损坏与未知字段
 
@@ -318,6 +324,7 @@ UI 的 `IUserDialogService`、`IClipboardService`、`IPickerDialogService` 为�
 |---|---|
 | 非法输入 | `Reject`；中文提示关闭后显式退出，零浏览器启动。 |
 | 致命 config/rules 错误 | 禁止静默分流，准备选号，禁用记住。 |
+| 剪贴板、扩展协议或管理预览 | 强制选号，跳过域名和来源应用自动分流。 |
 | Shift 已按下 | 跳过本次规则匹配，不改规则，进入选号。 |
 | 有效规则且目标仍存在 | `SilentLaunch`；直接 exe 普通启动，成功后不创建窗口并退出。 |
 | 规则目标失效 | 保留规则，提示失效，进入选号，不自动换目标。 |
@@ -485,6 +492,8 @@ pwsh -NoProfile -File .\build.ps1
 
 脚本要求 Windows x64 + .NET 10 SDK，只发布生产项目，输出 `artifacts/publish/win-x64/`。目录含 config/rules/Local State 时拒绝清理；发布后拒绝旁置 DLL、测试、个人配置或 Chrome 数据。构建信息写入 `artifacts/build-info.json`，包含 SDK、OS、架构、参数、文件清单、大小与 SHA-256。首次复制后的单文件自解压与杀毒扫描需单列；后续冷/热启动性能按 `HOW_TO_TEST.md` 验证。
 
+发布时更新生产项目 Version 和 app.manifest，在 `releases/v<版本>.md` 添加对应说明。此类说明合入 main 会触发 Windows Release 流程，也可在 main 手动触发。流程重新测试、构建并核验单文件，用通过验证的提交创建同版本标签和 GitHub Release，拒绝覆盖已有发布。
+
 ## 13. 修改范围与不可破坏红线
 
 ### 修改范围
@@ -506,7 +515,7 @@ pwsh -NoProfile -File .\build.ps1
 5. **默认应用尊重用户**：只打开固定设置页，不强制或绕过 Windows 确认。
 6. **安全启动**：目标 URL 只能直接 exe + ArgumentList + UseShellExecute=false；禁止 `.Arguments` 拼接、Shell、解释器和默认程序回退。
 7. **协议与主机**：只接受合法绝对 http/https 和有效 Uri.Host；显示主机不得从文本前缀截取。
-8. **规则边界**：保持规范化主机精确匹配；不增加通配、正则、子域、路径、查询、端口或其他浏览器内部 Profile。
+8. **规则边界**：保持精确域名、泛子域名和分段路径前缀的优先级。不得依据查询串、锚点或端口更改目标。
 9. **持久化边界**：exe 同目录 JSON，无数据库或 APPDATA 替代；保存必须锁内重读合并和原子替换。
 10. **生命周期行为**：不得取消 Shift、Esc/失焦、数字秒选、规则优先、无痕、复制、其他浏览器、免注册测试；普通 URL 退出，预览回管理。
 11. **技术与交付**：保持 C# + WPF、.NET 10、自包含单文件 + R2R；禁止 Electron/WebView2；完整源码与文档不得省略关键实现。
