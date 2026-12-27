@@ -8,6 +8,34 @@ namespace ChromeSwitch.Tests.Ui;
 public sealed class MainViewModelCompletionTests
 {
     [Fact]
+    public async Task 保存与删除规则保留账号和图标所在的行以及目录告警()
+    {
+        var context = new MainTestContext();
+        context.Catalog.Warnings.Add(new UserError("TEST_WARNING", "目录提示"));
+        var vm = context.ViewModel;
+        await vm.InitializeAsync();
+        var account = vm.ChromeItems[0];
+        var browser = vm.OtherItems[0];
+        vm.RuleFilterText = "unrelated";
+        vm.NewRule();
+        vm.EditorRule!.EditHost = "example.com";
+
+        await vm.SaveRuleAsync();
+        Assert.Same(Assert.Single(vm.FilteredRules), vm.SelectedRule);
+        Assert.Same(account, vm.ChromeItems[0]);
+        Assert.Equal("规则已保存。", vm.StatusMessage);
+
+        context.Dialogs.ConfirmResult = true;
+        await vm.DeleteRuleAsync();
+        Assert.Same(browser, vm.OtherItems[0]);
+        Assert.Null(vm.EditorRule);
+        Assert.Null(vm.SelectedRule);
+        Assert.Empty(vm.Rules);
+        Assert.Equal(1, context.Catalog.LoadCalls);
+        Assert.Contains("目录提示", vm.LoadIssues);
+    }
+
+    [Fact]
     public async Task 预览齿轮返回原编辑器并保留未保存规则()
     {
         var context = new MainTestContext();

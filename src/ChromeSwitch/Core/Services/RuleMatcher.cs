@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using ChromeSwitch.Core.Abstractions;
 using ChromeSwitch.Core.Models;
 
@@ -27,7 +29,7 @@ public sealed class RuleMatcher : IRuleMatcher
     {
         ArgumentException.ThrowIfNullOrEmpty(normalizedHost);
         ArgumentNullException.ThrowIfNull(rules);
-        var normalizedPath = string.IsNullOrEmpty(urlPath) ? "/" : urlPath;
+        var normalizedPath = string.IsNullOrEmpty(urlPath) ? "/" : EscapeUnicodePath(urlPath);
 
         var candidates = new List<(int Tier, int HostLength, int PathLength, DomainRule Rule)>();
         foreach (var rule in rules)
@@ -47,12 +49,13 @@ public sealed class RuleMatcher : IRuleMatcher
             var pathLength = 0;
             if (rule.PathPrefix is not null)
             {
-                if (!MatchesPathPrefix(rule.PathPrefix, normalizedPath))
+                var prefix = EscapeUnicodePath(rule.PathPrefix);
+                if (!MatchesPathPrefix(prefix, normalizedPath))
                 {
                     continue;
                 }
 
-                pathLength = rule.PathPrefix.Length;
+                pathLength = prefix.Length;
             }
 
             // Tier priority (higher wins):
@@ -117,6 +120,13 @@ public sealed class RuleMatcher : IRuleMatcher
         specificityLength = ruleHost.Length;
         return string.Equals(ruleHost, normalizedHost, StringComparison.Ordinal);
     }
+
+    // AbsolutePath is escaped. Encode only literal Unicode, never double-encode
+    // existing escapes or turn an encoded slash into a segment separator.
+    private static string EscapeUnicodePath(string path) =>
+        Ascii.IsValid(path)
+            ? path
+            : Regex.Replace(path, @"[^\x00-\x7F]+", match => Uri.EscapeDataString(match.Value));
 
     private static bool MatchesPathPrefix(string pathPrefix, string urlPath)
     {

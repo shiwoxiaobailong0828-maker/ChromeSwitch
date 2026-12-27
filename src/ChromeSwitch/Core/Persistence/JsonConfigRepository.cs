@@ -168,7 +168,7 @@ public sealed class JsonConfigRepository : IConfigRepository, IScopedConfigRepos
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var rule in rules)
         {
-            var processName = Path.GetFileNameWithoutExtension(rule.ProcessName?.Trim() ?? string.Empty);
+            var processName = SourceAppRule.NormalizeProcessName(rule.ProcessName);
             if (string.IsNullOrWhiteSpace(processName) ||
                 !Enum.IsDefined(rule.Target.Kind) ||
                 !TargetIdValidator.IsValid(rule.Target.Id) ||
@@ -186,7 +186,7 @@ public sealed class JsonConfigRepository : IConfigRepository, IScopedConfigRepos
         return await Task.Run(
             () => _lock.Run(() => SaveSettingCore(
                 doc => _serializer.MergeSourceAppRules(doc, sanitized),
-                cfg => cfg.SourceAppRules.Count == sanitized.Count
+                cfg => cfg.SourceAppRules.SequenceEqual(sanitized)
                     ? null
                     : new UserError("JSON_VERIFY", "config.json 未包含本次来源应用规则。"))),
             cancellationToken).ConfigureAwait(false);

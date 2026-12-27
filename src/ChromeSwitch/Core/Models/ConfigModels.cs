@@ -9,7 +9,14 @@ public enum SourceAppAction
 public sealed record SourceAppRule(
     string ProcessName,
     OpenTarget Target,
-    SourceAppAction Action = SourceAppAction.Highlight);
+    SourceAppAction Action = SourceAppAction.Highlight)
+{
+    internal static string NormalizeProcessName(string? value)
+    {
+        var name = System.IO.Path.GetFileName(value?.Trim() ?? string.Empty);
+        return name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
+    }
+}
 
 public sealed record ChromeDisplayPreferences
 {

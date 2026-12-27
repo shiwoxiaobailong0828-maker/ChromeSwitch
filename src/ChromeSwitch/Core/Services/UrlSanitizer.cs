@@ -74,12 +74,13 @@ public static class UrlSanitizer
         changed = false;
         var original = url.OriginalText;
         var queryIndex = original.IndexOf('?', StringComparison.Ordinal);
-        if (queryIndex < 0)
+        var fragmentIndex = original.IndexOf('#', StringComparison.Ordinal);
+        // A query inside a hash-based client route belongs to the page.
+        if (queryIndex < 0 || (fragmentIndex >= 0 && fragmentIndex < queryIndex))
         {
             return original;
         }
 
-        var fragmentIndex = original.IndexOf('#', queryIndex);
         var queryEnd = fragmentIndex >= 0 ? fragmentIndex : original.Length;
         var prefix = original[..queryIndex];
         var query = original[(queryIndex + 1)..queryEnd];
@@ -190,17 +191,43 @@ public static class UrlSanitizer
 
     private static bool IsUrlBoundary(char c)
     {
+        if (c is '“' or '”' or '‘' or '’' or '【' or '】' or '（' or '）' or '《' or '》')
+        {
+            return true;
+        }
+
         return char.IsWhiteSpace(c) || c is '<' or '>' or '"' or '\'' or '`' or '\0' or '\u3002' or '\uff0c' or '\uff1b' or '\uff01' or '\uff1f';
     }
 
     private static string TrimTrailingPunctuation(string value)
     {
         var end = value.Length;
-        while (end > 0 && value[end - 1] is '.' or ',' or ';' or '!' or '?' or ')' or ']' or '}')
+        // Trim enclosing punctuation without eating IPv6 brackets or balanced path characters.
+        var round = 0;
+        var square = 0;
+        var curly = 0;
+        foreach (var ch in value)
         {
-            if (value[end - 1] == ')' && value[..end].Count(c => c == '(') >= value[..end].Count(c => c == ')'))
+            switch (ch)
             {
-                break;
+                case '(': round++; break;
+                case ')': round--; break;
+                case '[': square++; break;
+                case ']': square--; break;
+                case '{': curly++; break;
+                case '}': curly--; break;
+            }
+        }
+
+        while (end > 0)
+        {
+            switch (value[end - 1])
+            {
+                case '.' or ',' or ';' or '!' or '?': break;
+                case ')' when round < 0: round++; break;
+                case ']' when square < 0: square++; break;
+                case '}' when curly < 0: curly++; break;
+                default: return value[..end];
             }
 
             end--;

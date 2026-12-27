@@ -267,6 +267,40 @@ internal sealed class JsonContractSerializer
         return new RuleWriteDocument(document.Root, entries);
     }
 
+    internal RuleWriteDocument MergeImport(RuleDocument current, RuleDocument source)
+    {
+        EnsureRuleShape(current.Root);
+        var incoming = source.Result.Rules.ToDictionary(rule => rule.Pattern, StringComparer.Ordinal);
+        var replaced = new HashSet<string>(StringComparer.Ordinal);
+        var entries = new List<RuleEntry>(current.Entries.Count + incoming.Count);
+
+        // Keep local order and metadata. Replace conflicts once, at the first matching slot.
+        for (var i = 0; i < current.Entries.Count; i++)
+        {
+            var key = current.EntryHosts[i];
+            if (key is null || !incoming.TryGetValue(key, out var rule))
+            {
+                entries.Add(current.Entries[i]);
+            }
+            else if (replaced.Add(key))
+            {
+                entries.Add(new RuleEntry(null, CreateUpsertReplacement(current.Entries, [i], rule)));
+            }
+        }
+
+        // Copy valid new entries verbatim so fields from newer versions survive a round trip.
+        for (var i = 0; i < source.Entries.Count; i++)
+        {
+            var key = source.EntryHosts[i];
+            if (key is not null && incoming.ContainsKey(key) && !replaced.Contains(key))
+            {
+                entries.Add(source.Entries[i]);
+            }
+        }
+
+        return new RuleWriteDocument(current.Root, entries);
+    }
+
     private static JsonObject CreateUpsertReplacement(
         IReadOnlyList<RuleEntry> entries,
         IReadOnlyList<int> matchingIndices,
@@ -278,6 +312,14 @@ internal sealed class JsonContractSerializer
             JsonNode.Parse(original.GetRawText()) is JsonObject originalObject)
         {
             replacement = originalObject;
+            // Reading a JSON object with duplicate keys through JsonNode's indexer throws.
+            // Explicitly replacing a malformed target may repair it without touching other rows.
+            if (original.TryGetProperty("target", out var rawTarget) &&
+                rawTarget.ValueKind == JsonValueKind.Object &&
+                HasDuplicateKnown(rawTarget, "kind", "id"))
+            {
+                replacement["target"] = new JsonObject();
+            }
         }
         else if (matchingIndices.Count > 0 &&
                  entries[matchingIndices[0]].Replacement is JsonObject existing)
@@ -816,7 +858,7 @@ internal sealed class JsonContractSerializer
                 continue;
             }
 
-            var processName = Path.GetFileNameWithoutExtension(procEl.GetString()?.Trim() ?? string.Empty);
+            var processName = SourceAppRule.NormalizeProcessName(procEl.GetString());
             var kind = kindEl.GetString() switch
             {
                 "chromeProfile" => OpenTargetKind.ChromeProfile,

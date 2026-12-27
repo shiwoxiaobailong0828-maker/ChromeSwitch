@@ -11,6 +11,8 @@ public sealed class JsonRuleRepository :
     IRuleImportExportRepository
 {
     private readonly string _path;
+    private readonly string _configPath;
+    private readonly string _executablePath;
     private readonly JsonContractSerializer _serializer;
     private readonly CrossProcessFileLock _lock;
     private readonly AtomicJsonFileStore _store;
@@ -22,6 +24,8 @@ public sealed class JsonRuleRepository :
             (pathProvider ?? throw new ArgumentNullException(nameof(pathProvider))).RulesPath,
             hostNameNormalizer)
     {
+        _configPath = Path.GetFullPath(pathProvider.ConfigPath);
+        _executablePath = Path.GetFullPath(pathProvider.ExecutablePath);
     }
 
     internal JsonRuleRepository(
@@ -30,6 +34,9 @@ public sealed class JsonRuleRepository :
         IAtomicFileSystem? fileSystem = null)
     {
         _path = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(_path)!;
+        _configPath = Path.Combine(directory, "config.json");
+        _executablePath = Path.Combine(directory, "ChromeSwitch.exe");
         _serializer = new JsonContractSerializer(hostNameNormalizer);
         _lock = new CrossProcessFileLock(_path);
         _store = fileSystem is null
@@ -215,6 +222,15 @@ public sealed class JsonRuleRepository :
 
         return await Task.Run(() =>
         {
+            var destination = Path.GetFullPath(filePath);
+            if (destination.Equals(_path, StringComparison.OrdinalIgnoreCase) ||
+                destination.Equals(_configPath, StringComparison.OrdinalIgnoreCase) ||
+                destination.Equals(_executablePath, StringComparison.OrdinalIgnoreCase))
+            {
+                return OperationResult<int>.Failure(new UserError(
+                    "EXPORT_PATH", "备份不能覆盖正在使用的程序、配置或规则文件，请另选文件名。"));
+            }
+
             var document = _serializer.ReadRules(_path);
             if (document.Result.FatalError is not null)
             {
@@ -222,11 +238,14 @@ public sealed class JsonRuleRepository :
             }
 
             var writeDoc = new RuleWriteDocument(document.Root, document.Entries);
-            var targetStore = new AtomicJsonFileStore(Path.GetFullPath(filePath));
-            var bytes = writeDoc.ToUtf8Bytes();
-            var write = targetStore.Write(
-                System.Text.Json.Nodes.JsonNode.Parse(bytes)!.AsObject(),
-                () => null);
+            var validation = _serializer.ValidateRules(writeDoc);
+            if (validation.FatalError is not null)
+            {
+                return OperationResult<int>.Failure(validation.FatalError);
+            }
+
+            var targetStore = new AtomicJsonFileStore(destination);
+            var write = targetStore.Write(writeDoc, () => VerifyRules(destination, validation));
             return write.IsSuccess
                 ? OperationResult<int>.Success(document.Result.Rules.Count)
                 : OperationResult<int>.Failure(write.Error!);
@@ -261,55 +280,42 @@ public sealed class JsonRuleRepository :
                 return OperationResult<RuleImportSummary>.Failure(latest.Result.FatalError);
             }
 
-            var existingKeys = latest.Result.Rules.Select(r => r.Pattern).ToHashSet(StringComparer.Ordinal);
-            var added = 0;
-            var updated = 0;
-            var skipped = source.Result.Issues.Count;
-            var mergedDoc = latest;
-            var currentHosts = latest.EntryHosts.ToList();
-            foreach (var rule in source.Result.Rules)
-            {
-                if (existingKeys.Contains(rule.Pattern))
-                {
-                    updated++;
-                }
-                else
-                {
-                    added++;
-                    existingKeys.Add(rule.Pattern);
-                }
-
-                var work = new RuleDocument(mergedDoc.Root, mergedDoc.Result, currentHosts, mergedDoc.Exists);
-                work.Entries.AddRange(mergedDoc.Entries);
-                var updatedDoc = _serializer.MergeUpsert(work, rule);
-                var nextBytes = updatedDoc.ToUtf8Bytes();
-                var validation = _serializer.ValidateRules(updatedDoc);
-                if (validation.FatalError is not null)
-                {
-                    return OperationResult<RuleImportSummary>.Failure(validation.FatalError);
-                }
-
-                mergedDoc = _serializer.ParseRules(nextBytes, "rules.json", true);
-                currentHosts = mergedDoc.EntryHosts.ToList();
-            }
-
-            if (added == 0 && updated == 0)
+            var skipped = source.Result.Issues.Select(issue => issue.Index).Distinct().Count();
+            var incoming = source.Result.Rules;
+            if (incoming.Count == 0)
             {
                 return OperationResult<RuleImportSummary>.Success(new RuleImportSummary(0, 0, skipped));
             }
 
-            var finalWriteDoc = new RuleWriteDocument(mergedDoc.Root, mergedDoc.Entries);
+            var existingKeys = latest.Result.Rules.Select(r => r.Pattern).ToHashSet(StringComparer.Ordinal);
+            var updated = incoming.Count(rule => existingKeys.Contains(rule.Pattern));
+            var added = incoming.Count - updated;
+            var finalWriteDoc = _serializer.MergeImport(latest, source);
             var finalValidation = _serializer.ValidateRules(finalWriteDoc);
             if (finalValidation.FatalError is not null)
             {
                 return OperationResult<RuleImportSummary>.Failure(finalValidation.FatalError);
             }
 
-            var write = _store.Write(finalWriteDoc, () => null);
+            var write = _store.Write(finalWriteDoc, () => VerifyRules(_path, finalValidation));
             return write.IsSuccess
                 ? OperationResult<RuleImportSummary>.Success(new RuleImportSummary(added, updated, skipped))
                 : OperationResult<RuleImportSummary>.Failure(write.Error!);
         }), cancellationToken).ConfigureAwait(false);
+    }
+
+    private UserError? VerifyRules(string path, RuleReadResult expected)
+    {
+        var current = _serializer.ReadRules(path);
+        if (current.Result.FatalError is not null)
+        {
+            return current.Result.FatalError;
+        }
+
+        return current.Exists && current.Result.Rules.SequenceEqual(expected.Rules) &&
+               current.Result.Issues.Count == expected.Issues.Count
+            ? null
+            : new UserError("JSON_VERIFY", "写入后读取的规则与预期不一致。");
     }
 
     private OperationResult<DomainRule> RenameCore(

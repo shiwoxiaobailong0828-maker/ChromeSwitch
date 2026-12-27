@@ -63,6 +63,7 @@ internal sealed class StartupCoordinator : IStartupCoordinator
         var url = validated.Value!;
         var isPreview = input.Source == StartupSource.ManagementPreview;
         var forcedByProtocol = input.Source == StartupSource.CompanionProtocol;
+        var explicitPicker = isPreview || forcedByProtocol || input.Source == StartupSource.Clipboard;
         var configTask = _configRepository.LoadAsync(cancellationToken);
         var rulesTask = _ruleRepository.LoadAsync(cancellationToken);
         await Task.WhenAll(configTask, rulesTask).ConfigureAwait(false);
@@ -90,7 +91,7 @@ internal sealed class StartupCoordinator : IStartupCoordinator
 
         string? sourceAppName = null;
         SourceAppRule? matchedSourceRule = null;
-        if (!isPreview && !forcedByProtocol && config.SourceAppRules.Count > 0 && _parentProcessInspector is not null)
+        if (!explicitPicker && config.SourceAppRules.Count > 0 && _parentProcessInspector is not null)
         {
             sourceAppName = _parentProcessInspector.TryGetParentProcessName();
             if (!string.IsNullOrWhiteSpace(sourceAppName))
@@ -109,7 +110,7 @@ internal sealed class StartupCoordinator : IStartupCoordinator
             matchedSourceRule?.Target,
             stripTracking);
 
-        if (!isPreview && !forcedByProtocol && !shiftPressed && canRemember)
+        if (!explicitPicker && !shiftPressed && canRemember)
         {
             var match = _ruleMatcher is RuleMatcher extendedMatcher
                 ? extendedMatcher.Match(url, rulesResult.Rules)

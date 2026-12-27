@@ -23,6 +23,7 @@ internal sealed class MainViewModel : ViewModelBase
     private readonly IPortableDirectoryProbe? _directoryProbe;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private AppConfig _currentConfig = AppConfig.Empty;
+    private IReadOnlyList<string> _catalogIssues = [];
     private string _statusMessage = "正在加载本地设置。";
     private string _registrationText = string.Empty;
     private string _protocolStatusText = string.Empty;
@@ -286,7 +287,8 @@ internal sealed class MainViewModel : ViewModelBase
             PopulateCatalog(catalog.Catalog);
             PopulateRules(rulesResult);
             PopulateSourceAppRules();
-            PopulateIssues(configResult, rulesResult, catalog.Warnings);
+            _catalogIssues = CollectCatalogIssues(configResult, catalog.Warnings);
+            PopulateIssues(rulesResult);
             RefreshRegistrationStatus();
             StatusMessage = LoadIssues.Count > 0
                 ? "部分内容存在问题，请查看页面提示。"
@@ -367,7 +369,7 @@ internal sealed class MainViewModel : ViewModelBase
             return;
         }
 
-        var processName = System.IO.Path.GetFileNameWithoutExtension(NewSourceAppName.Trim());
+        var processName = SourceAppRule.NormalizeProcessName(NewSourceAppName);
         if (string.IsNullOrWhiteSpace(processName))
         {
             _dialogService.Error("请输入来源应用进程名，例如 Feishu、WeChat、OUTLOOK。");
@@ -715,9 +717,7 @@ internal sealed class MainViewModel : ViewModelBase
             return;
         }
 
-        StatusMessage = "规则已保存。";
-        await RefreshAsync().ConfigureAwait(true);
-        SelectedRule = Rules.FirstOrDefault(rule => rule.Pattern == newPattern);
+        await RefreshRulesAsync("规则已保存。", newPattern).ConfigureAwait(true);
     }
 
     internal async Task DeleteRuleAsync()
@@ -744,9 +744,7 @@ internal sealed class MainViewModel : ViewModelBase
             return;
         }
 
-        StatusMessage = "规则已删除。";
-        EditorRule = null;
-        await RefreshAsync().ConfigureAwait(true);
+        await RefreshRulesAsync("规则已删除。").ConfigureAwait(true);
     }
 
     internal async Task ExportRulesAsync(string filePath)
@@ -783,7 +781,7 @@ internal sealed class MainViewModel : ViewModelBase
             var s = result.Value!;
             StatusMessage = $"导入完成：新增 {s.Added} 条，更新 {s.Updated} 条，跳过无效 {s.Skipped} 条。";
             _dialogService.Info(StatusMessage);
-            await RefreshAsync().ConfigureAwait(true);
+            await RefreshRulesAsync(StatusMessage).ConfigureAwait(true);
         }
         else
         {
@@ -965,6 +963,7 @@ internal sealed class MainViewModel : ViewModelBase
             }
         }
 
+        var previousTarget = NewSourceAppTarget?.Target;
         TargetOptions.Clear();
         foreach (var profile in catalog.ChromeProfiles)
         {
@@ -980,9 +979,36 @@ internal sealed class MainViewModel : ViewModelBase
                 $"其他浏览器：{browser.DisplayName}（{browser.RegistrationId}）"));
         }
 
-        if (NewSourceAppTarget is null && TargetOptions.Count > 0)
+        NewSourceAppTarget = TargetOptions.FirstOrDefault(option => option.Target == previousTarget)
+            ?? TargetOptions.FirstOrDefault();
+    }
+
+    // Editing rules must not replace the account rows and their loaded avatars.
+    private async Task RefreshRulesAsync(string successMessage, string? savedPattern = null)
+    {
+        await _refreshLock.WaitAsync().ConfigureAwait(true);
+        try
         {
-            NewSourceAppTarget = TargetOptions[0];
+            var result = await _ruleRepository.LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            CanEditRules = result.FatalError is null;
+            SelectedRule = null;
+            PopulateRules(result);
+            PopulateIssues(result);
+            StatusMessage = result.FatalError?.UserMessage ?? successMessage;
+            if (savedPattern is not null && CanEditRules)
+            {
+                var saved = Rules.FirstOrDefault(rule => rule.Pattern == savedPattern);
+                if (saved is not null && !FilteredRules.Contains(saved))
+                {
+                    RuleFilterText = string.Empty;
+                }
+
+                SelectedRule = saved;
+            }
+        }
+        finally
+        {
+            _refreshLock.Release();
         }
     }
 
@@ -1038,12 +1064,10 @@ internal sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private void PopulateIssues(
+    private IReadOnlyList<string> CollectCatalogIssues(
         ConfigReadResult config,
-        RuleReadResult rules,
         IEnumerable<UserError> catalogWarnings)
     {
-        LoadIssues.Clear();
         var messages = new List<string>();
         if (_directoryProbe is not null && !_directoryProbe.IsWritable())
         {
@@ -1056,13 +1080,20 @@ internal sealed class MainViewModel : ViewModelBase
         }
 
         messages.AddRange(config.Warnings.Select(warning => warning.UserMessage));
+        messages.AddRange(catalogWarnings.Select(warning => warning.UserMessage));
+        return messages;
+    }
+
+    private void PopulateIssues(RuleReadResult rules)
+    {
+        LoadIssues.Clear();
+        var messages = new List<string>(_catalogIssues);
         if (rules.FatalError is not null)
         {
             messages.Add(rules.FatalError.UserMessage);
         }
 
         messages.AddRange(rules.Issues.Select(issue => issue.UserMessage));
-        messages.AddRange(catalogWarnings.Select(warning => warning.UserMessage));
         foreach (var message in messages.Distinct())
         {
             LoadIssues.Add(message);
