@@ -45,6 +45,8 @@ jobs:
           $install = Join-Path $env:ProgramFiles 'ChromeSwitchTest'
           Expand-Archive $zip -DestinationPath $install
           node tests/CompanionSmoke.cjs "$install\chrome-win64\chrome.exe"
+          if ($LASTEXITCODE) { throw "Receiver smoke failed" }
+          node tests/CompanionFlow.cjs "$install\chrome-win64\chrome.exe"
 
       - name: Collect portable app and companion
         shell: pwsh
