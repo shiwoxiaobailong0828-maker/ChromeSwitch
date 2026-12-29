@@ -33,12 +33,18 @@ fs.writeFileSync(native,JSON.stringify({name,description:"ChromeSwitch",path:exe
   allowed_origins:["chrome-extension://"+origin+"/"]}));
 const registry="HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\"+name;
 const reg=(...args)=>execFileSync("reg.exe",args,{stdio:"ignore"});
-const args=["--headless=new","--enable-logging=stderr","--remote-debugging-port=0","--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
+const args=["--enable-logging=stderr","--remote-debugging-port=0","--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
   "--disable-extensions-except="+extension,"--load-extension="+extension,
   "--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND"];
 const children=[];
 function launch(...extra) {
-  const process=spawn(chrome,[...args,...extra],{stdio:["ignore","ignore","inherit"]});
+  // Start the first profile with one ordinary tab. The handoff page closes
+  // itself after each receipt. Later requests use the regular Chrome CLI.
+  const startup = children.length === 0
+    ? [...args, ...extra, "about:blank"]
+    : ["--user-data-dir="+profile, ...extra];
+  const process=spawn(chrome,startup,{stdio:["ignore","ignore","inherit"]});
+  process.on("exit",(code,signal)=>console.log("Chrome process exited",process.pid,code,signal));
   children.push(process);
   return process;
 }
