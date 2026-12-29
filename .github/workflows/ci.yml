@@ -42,8 +42,9 @@ jobs:
           if ($browser.url -notlike 'https://storage.googleapis.com/chrome-for-testing-public/*/win64/chrome-win64.zip') { throw 'Unexpected Chrome download URL' }
           $zip = Join-Path $env:RUNNER_TEMP 'chrome-test.zip'
           Invoke-WebRequest -Uri $browser.url -OutFile $zip -MaximumRetryCount 3
-          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
-          node tests/CompanionSmoke.cjs "$env:RUNNER_TEMP\chrome-win64\chrome.exe"
+          $install = Join-Path $env:ProgramFiles 'ChromeSwitchTest'
+          Expand-Archive $zip -DestinationPath $install
+          node tests/CompanionSmoke.cjs "$install\chrome-win64\chrome.exe"
 
       - name: Collect portable app and companion
         shell: pwsh

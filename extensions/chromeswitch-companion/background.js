@@ -12,11 +12,13 @@ function detectDelivery(tabId, url) {
 chrome.tabs.onUpdated.addListener((id, change, tab) => {
   if (change.status === "complete") detectDelivery(id, tab.url);
 });
-chrome.runtime.onStartup.addListener(async () => {
+async function checkExistingDeliveries() {
   for (const tab of await chrome.tabs.query({status:"complete"})) detectDelivery(tab.id, tab.url);
-});
+}
+chrome.runtime.onStartup.addListener(checkExistingDeliveries);
 
 chrome.runtime.onInstalled.addListener(() => {
+  checkExistingDeliveries();
   chrome.contextMenus.removeAll(() => {
     for (const [id, title] of [["picker","用 ChromeSwitch 选号打开"],["switch","用另一个账号打开"],["both","双账号打开"],["split","新建两个窗口并分屏"]])
       chrome.contextMenus.create({id,title,contexts:["page","link"]});

@@ -37,15 +37,17 @@ internal sealed class PickerViewModel : ViewModelBase
     private readonly DualController? _dual;
     internal DualSettings Settings { get; }
     public bool Paired => Settings.Paired;
-    public bool CanOpenBoth => Paired && Settings.AllowBoth;
+    private int AvailableSlots => ChromeItems.Count(x => Settings.Slot(x.Id) >= 0);
+    public bool UseTiles => IsCompact && AvailableSlots == 2;
+    public bool CanOpenBoth => Paired && Settings.AllowBoth && AvailableSlots == 2;
     public bool CanSplit => CanOpenBoth && Settings.AllowSplit;
     public string PairHint => $"双开  {Settings.Keys[2]}";
     public string SplitHint => $"分屏  {Settings.Keys[3]}";
-    public string CopyHint => Settings.Keys[4].ToString();
-    public string PrivateHint => Settings.Keys[5].ToString();
-    public string RememberHint => Settings.Keys[6].ToString();
+    public string CopyHint => Paired ? Settings.Keys[4].ToString() : "C";
+    public string PrivateHint => Paired ? Settings.Keys[5].ToString() : "I";
+    public string RememberHint => Paired ? Settings.Keys[6].ToString() : "R";
     public string PairLabel => $"A · {Settings.Keys[0]}     B · {Settings.Keys[1]}";
-    private bool IsCompact => Paired && Settings.Compact && !IsSearchOpen && !IsOtherExpanded;
+    private bool IsCompact => Paired && Settings.Compact && !IsSearchOpen && !IsOtherExpanded && AvailableSlots > 0;
     private bool _isSearchOpen;
     private string _searchText = string.Empty;
 
@@ -131,7 +133,7 @@ internal sealed class PickerViewModel : ViewModelBase
             .Select(warning => warning.UserMessage)
             .Distinct()
             .ToList();
-        if (Paired && ChromeItems.Count(x => Settings.Slot(x.Id) >= 0) < 2)
+        if (Paired && AvailableSlots < 2)
             messages.Insert(0, "配对账号已隐藏或不可用，相应快捷键已停用。请到管理中心检查。");
         if (session.ForcedByShift)
         {
@@ -187,7 +189,7 @@ internal sealed class PickerViewModel : ViewModelBase
     public bool HasOtherItems => DisplayedOtherItems.Count > 0;
 
     public bool ShowExpandToggle => !IsSearchOpen && DisplayedChromeItems.Count > 0 &&
-        (OtherItems.Count > 0 || Paired && Settings.Compact && ChromeItems.Any(x => Settings.Slot(x.Id) < 0));
+        (OtherItems.Count > 0 || Paired && Settings.Compact && AvailableSlots > 0 && ChromeItems.Any(x => Settings.Slot(x.Id) < 0));
 
     public bool ShowOtherItems => DisplayedOtherItems.Count > 0 && (IsOtherExpanded || IsSearchOpen || DisplayedChromeItems.Count == 0);
 
@@ -351,10 +353,8 @@ internal sealed class PickerViewModel : ViewModelBase
 
     internal Task SelectNumberAsync(int number, bool incognito)
     {
-        var active = ActiveItems;
-        return number < 1 || number > active.Count
-            ? Task.CompletedTask
-            : SelectItemAsync(active[number - 1], incognito);
+        var item = ActiveItems.FirstOrDefault(i => i.Number == number);
+        return item == null ? Task.CompletedTask : SelectItemAsync(item, incognito);
     }
 
     internal Task SelectNumberWithPrivateAsync(int number, bool privateMode)
@@ -554,6 +554,7 @@ internal sealed class PickerViewModel : ViewModelBase
             SelectedItem = active.FirstOrDefault();
         }
 
+        Notify(nameof(UseTiles));
         Notify(nameof(HasSearchEmptyState));
         Notify(nameof(HasOtherItems));
         Notify(nameof(ShowExpandToggle));

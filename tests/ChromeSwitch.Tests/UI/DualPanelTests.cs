@@ -17,6 +17,44 @@ namespace ChromeSwitch.Tests.Ui;
 public sealed class DualPanelTests
 {
     [Fact]
+    public void CompactTilesUseSeparateColumnsAndReturnToFullList()
+    {
+        StaTestRunner.Run(() =>
+        {
+            if (Application.Current == null) _ = new ChromeSwitch.App();
+            var url = new UrlValidator(new HostNameNormalizer()).Validate("https://example.org");
+            var profiles = new[] { "Default", "Profile 1", "Profile 2" }
+                .Select(id => new ChromeProfile(id, id, "test@example.org", null)).ToArray();
+            var vm = new PickerViewModel(PickerSession.Create(url.Value!,PickerOrigin.ExternalUrl,false),
+                new CatalogSnapshot(profiles, [], profiles, [], []),true,[],
+                new FakeLinkHandlingService(), new FakeClipboardService(), new FakeUserDialogService(),
+                settings: new DualSettings { A = "Profile 2", B = "Default", Keys = "QWBDCIR" });
+            var window = new PickerWindow(vm,new ChromeSwitch.SystemLayer.Icons.NativeIconExtractor());
+            var root = (FrameworkElement)window.Content;
+            void Arrange()
+            {
+                root.Measure(new Size(436,660));
+                root.Arrange(new Rect(0,0,436,root.DesiredSize.Height));
+                root.UpdateLayout();
+            }
+            Arrange();
+            var items = window.ChromeItemsControl;
+            Assert.Equal(2, items.Items.Count);
+            Assert.Equal("Q", vm.DisplayedChromeItems[0].Shortcut);
+            var left = (FrameworkElement)items.ItemContainerGenerator.ContainerFromIndex(0);
+            var right = (FrameworkElement)items.ItemContainerGenerator.ContainerFromIndex(1);
+            Assert.True(right.TranslatePoint(new Point(),root).X > left.TranslatePoint(new Point(),root).X);
+            vm.ToggleOtherExpanded();
+            Arrange();
+            Assert.Equal(3, items.Items.Count);
+            Assert.False(vm.UseTiles);
+            vm.ToggleOtherExpanded();
+            Assert.True(vm.UseTiles);
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void NewPanelLoadsWithSavedPairAndFavorite()
     {
         StaTestRunner.Run(() =>

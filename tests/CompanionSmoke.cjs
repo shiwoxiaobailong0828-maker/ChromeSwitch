@@ -33,7 +33,7 @@ fs.writeFileSync(native,JSON.stringify({name,description:"ChromeSwitch",path:exe
   allowed_origins:["chrome-extension://"+origin+"/"]}));
 const registry="HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\"+name;
 const reg=(...args)=>execFileSync("reg.exe",args,{stdio:"ignore"});
-const args=["--headless=new","--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
+const args=["--headless=new","--enable-logging=stderr","--remote-debugging-port=0","--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
   "--disable-extensions-except="+extension,"--load-extension="+extension,
   "--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND"];
 const children=[];
@@ -66,7 +66,12 @@ function delivery(job) {
       });
       client.write(frame(job));
     });
-    const timer=setTimeout(()=>{
+    const timer=setTimeout(async ()=>{
+      try {
+        const port=Number(fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n")[0]);
+        const pages=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
+        console.log("Disposable test pages",pages.map(p=>[p.type,p.title,p.url.split("#")[0]]));
+      } catch (err) { console.error(err.message); }
       server.close();
       reject(Error("Chrome did not confirm the test job for "+job.profile));
     },25000);
