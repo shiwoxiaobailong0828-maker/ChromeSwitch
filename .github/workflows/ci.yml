@@ -51,6 +51,7 @@ jobs:
         run: |
           New-Item -Type Directory artifacts/bundle
           Copy-Item artifacts/publish/win-x64/ChromeSwitch.exe,README.md -Destination artifacts/bundle/
+          Copy-Item -Recurse releases artifacts/bundle/
           Copy-Item -Recurse extensions/chromeswitch-companion artifacts/bundle/
 
       - uses: actions/upload-artifact@v4

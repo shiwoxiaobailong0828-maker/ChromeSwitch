@@ -14,6 +14,7 @@ using Xunit;
 
 namespace ChromeSwitch.Tests.Ui;
 
+[Collection("WPF application")]
 public sealed class DualPanelTests
 {
     [Fact]

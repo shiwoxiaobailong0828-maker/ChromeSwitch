@@ -3,11 +3,21 @@
 轻量、纯离线、零后台驻留的 Windows 浏览器账号与多浏览器分流工具。  
 点击外部 `http/https` 链接时弹出紧凑选号窗，一键选择要使用的 **Google Chrome 账号（Profile）**、**Microsoft Edge / Chrome Beta / Canary 多通道账号**或其他已安装浏览器，并支持通配符域名、路径前缀与来源应用感知分流。
 
-**[下载最新 Windows x64 单文件版](https://github.com/shiwoxiaobailong0828-maker/ChromeSwitch/releases/latest/download/ChromeSwitch.exe)** · [v1.3.0 更新说明](releases/v1.3.0.md)
+**[已发布的 Windows x64 单文件版](https://github.com/shiwoxiaobailong0828-maker/ChromeSwitch/releases/latest/download/ChromeSwitch.exe)** · [v1.4.0 更新说明](releases/v1.4.0.md)
 
 升级时退出 ChromeSwitch，先备份同目录中的 `config.json` 和 `rules.json`（若有），只替换原位置的 `ChromeSwitch.exe`。保持路径不变即可沿用原注册信息。
 
-## 核心特性（v1.3.0）
+## 1.4.0 双账号功能
+
+1. 双击 EXE，选择两个 Chrome 用户配置并「保存设置」。极简选号窗把 A 和 B 并排显示，按空格可展开其他选项。账号失效时保留原键位，避免误开其他配置。
+2. 选号窗默认用 1、2 选 A、B，B 双开，D 分屏，C 复制，I 无痕，R 记住。七个键均可修改。开启滑动后向左选 A、向右选 B、向下对当前账号无痕打开，达到距离并停留才触发。回到中心取消，停留在中心展开完整列表。
+3. 在「常用网站」填名称和网址，可用 A、B 或双开直接访问。分屏新建专用窗口，支持左右均分、A 占六成、双显示器。普通双开遵循每个账号自己的查重结果。
+4. 按需开启「还原跳转链接」。在本地识别知乎、掘金、CSDN 等特定中转地址，显示中转和目标域名。确认后按最终网址处理，仍可保留原链接。
+5. 快捷换号、标签页传送、查重与分屏需要 Chrome 稳定版的两个独立用户配置和 1.4.0 换号助手。分别加载扩展并启用标签页权限，分屏还需显示器权限。然后在桌面端点「保存并连接 A 和 B」。浏览器快捷键可在扩展里调整。
+
+[换号助手的安装、按键与权限](extensions/chromeswitch-companion/README.md) · 下载的便携包内见 chromeswitch-companion/README.md。默认不启用标签页查重。浏览器只重开网址，登录会话和未提交内容仍在原配置中。
+
+## 核心特性
 
 - **极简秒开 Command Palette 选号窗**：
   - 选号窗和管理中心共用暖橙毛玻璃背景。首次使用默认浅色，已有的深色、浅色或跟随系统偏好继续生效。Windows 关闭透明效果时仍保留暖色渐变，实际模糊随系统设置而变化。
@@ -53,7 +63,7 @@ ChromeSwitch.exe --clipboard
 
 ## 卸载与恢复
 
-1. 双击 `ChromeSwitch.exe` 点击底部 **「一键卸载清理」**（会同时安全清理自有 `chromeswitch://` 扩展协议注册项）。
+1. 双击 `ChromeSwitch.exe` 点击底部 **「一键卸载清理」**（同时清理自有扩展协议和本机消息注册项）。已加载扩展的用户还需分别从 Chrome 中移除扩展。
 2. 在 Windows 默认应用设置中切回任意浏览器，随后删除 `ChromeSwitch` 文件夹即可。
 
 ## 从源码构建

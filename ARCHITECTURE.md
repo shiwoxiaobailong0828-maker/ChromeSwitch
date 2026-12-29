@@ -1,5 +1,13 @@
 # ChromeSwitch 架构与实现契约
 
+## 1.4.0 增量说明
+
+- config.json 的 dual 字段保存两个逻辑 ID、开关、七个窗口按键、滑动参数、分屏与查重策略和常用网站。沿用原互斥、合并、验证和原子写入流程。缺失该字段时保持旧版行为。
+- 快捷换号限定两个 Chrome 稳定版配置。用户点击连接时，在 EXE 旁创建 ChromeSwitch.Native.json 和 ChromeSwitch.Connect.html，并登记 HKCU 下的 Software\\Google\\Chrome\\NativeMessagingHosts\\app.chromeswitch.companion。检查已有内容冲突，清理时只删除指向当前清单的值和内容一致的文件。桌面端不轮询、不监听网络端口。
+- 本机消息只允许固定扩展 ID。目标 Chrome 打开固定本地页，片段中只有一次性随机编号。目标扩展通过浏览器启动新的本机消息进程，再由同用户命名管道接收任务并回传结果。工作完成或超时后退出。连接失败且未下发任务时可确认普通打开，已下发而回执丢失时停止自动重试。
+- 可选的 tabs 权限用于目标配置内的标签页查重和传送，system.display 用于分屏。扩展不访问 Cookie、浏览历史或网页 DOM。查重只比较最终完整网址。不会跨无痕与普通窗口复用。普通网页调用的 chromeswitch:// 入口仍只允许弹窗。
+- 以下为基础版契约，涉及新字段、权限和入口的扩展以本节为准。
+
 ## 1. 当前范围与运行边界
 
 ChromeSwitch 是一个 Windows x64、.NET 10、WPF 绿色便携程序，在本机稳定版 Chrome Profile 与其他已登记浏览器之间分流 `http`/`https` 链接。
