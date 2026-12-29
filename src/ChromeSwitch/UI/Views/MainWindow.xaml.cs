@@ -1,3 +1,4 @@
+using ChromeSwitch.UI.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,13 +19,14 @@ public partial class MainWindow : Window
     private CatalogItemViewModel? _draggedChromeItem;
     private CatalogItemViewModel? _draggedOtherItem;
 
-    internal MainWindow(MainViewModel viewModel)
+    internal MainWindow(MainViewModel viewModel, DualController? dual = null)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
         GlassLayer.Background = Styles.FrostedNoise.Brush;
         Interop.AcrylicBackdrop.Apply(this, Styles.ThemeManager.IsDarkTheme);
         DataContext = viewModel;
+        if (dual != null) DualHost.Content = new DualPanel(dual, viewModel.ChromeItems);
         ThemeButtonText.Text = Styles.ThemeManager.ModeDisplayText;
         StateChanged += (_, _) => UpdateWindowChromeState();
         Loaded += async (_, _) =>

@@ -213,6 +213,18 @@
                     HorizontalScrollBarVisibility="Disabled"
                     Visibility="{Binding HasTargets,Converter={StaticResource BoolToVisibility}}">
         <StackPanel Margin="10,4,10,4">
+          <DockPanel Margin="3,0,3,6" Visibility="{Binding Paired,Converter={StaticResource BoolToVisibility}}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding CanOpenBoth,Converter={StaticResource BoolToVisibility}}">
+              <Button Style="{StaticResource SecondaryButton}" Padding="12,5" FontSize="12.5" Content="{Binding PairHint}"
+                      ToolTip="用 A 和 B 同时打开，不写入规则" Click="Both_Click" />
+              <Button Style="{StaticResource SecondaryButton}" Padding="12,5" FontSize="12.5" Margin="6,0,0,0"
+                      Content="{Binding SplitHint}" ToolTip="新建两个窗口并分屏" Click="Split_Click"
+                      Visibility="{Binding CanSplit,Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold" Text="{Binding PairLabel}" />
+          </DockPanel>
+          <TextBlock x:Name="GestureHint" Visibility="Collapsed" TextAlignment="Center" Margin="0,0,0,6"
+                     FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
           <ItemsControl x:Name="ChromeItemsControl" ItemsSource="{Binding DisplayedChromeItems}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
@@ -263,7 +275,7 @@
                           </Style.Triggers>
                         </Style>
                       </Border.Style>
-                      <TextBlock Text="{Binding Number}"
+                      <TextBlock Text="{Binding Shortcut}"
                                  FontFamily="{StaticResource MonoFontFamily}"
                                  FontSize="13"
                                  FontWeight="SemiBold"
@@ -422,11 +434,11 @@
             </Grid.ColumnDefinitions>
             <CheckBox IsChecked="{Binding RememberHost}"
                       IsEnabled="{Binding CanRememberHost}"
-                      ToolTip="记住此域名，以后自动用该账号打开 (R)">
+                      ToolTip="记住此域名，以后自动用该账号打开">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="记住此域名，以后自动打开" FontSize="13" VerticalAlignment="Center" />
                 <Border Style="{StaticResource InlineKeycapBadge}" MinWidth="19" Margin="7,0,0,0">
-                  <TextBlock Text="R" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource KeycapSoftTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding RememberHint}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource KeycapSoftTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
               </StackPanel>
             </CheckBox>
@@ -452,7 +464,7 @@
                     Style="{StaticResource SecondaryButton}"
                     Click="Incognito_Click"
                     IsEnabled="{Binding CanPrivateSelected}"
-                    ToolTip="使用当前选中账号/浏览器无痕或隐私打开 (I 或 Ctrl+数字)"
+                    ToolTip="使用当前选中账号/浏览器无痕或隐私打开"
                     FontSize="13"
                     Padding="12,9.5"
                     Margin="0,0,7,0">
@@ -469,7 +481,7 @@
                       Margin="0,0,6,0" />
                 <TextBlock Text="无痕打开" VerticalAlignment="Center" />
                 <Border Style="{StaticResource InlineKeycapBadge}" MinWidth="18" Height="18" Padding="4,0" Margin="6,0,0,0">
-                  <TextBlock Text="I" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" Foreground="{DynamicResource KeycapSoftTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding PrivateHint}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" Foreground="{DynamicResource KeycapSoftTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
               </StackPanel>
             </Button>
@@ -478,7 +490,7 @@
             <Button Grid.Column="1"
                     Style="{StaticResource SecondaryButton}"
                     Click="Copy_Click"
-                    ToolTip="复制链接到剪贴板 (C)"
+                    ToolTip="复制链接到剪贴板"
                     FontSize="13"
                     Padding="12,9.5">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -495,7 +507,7 @@
                       Margin="0,0,6,0" />
                 <TextBlock Text="复制链接" VerticalAlignment="Center" />
                 <Border Style="{StaticResource InlineKeycapBadge}" MinWidth="18" Height="18" Padding="4,0" Margin="6,0,0,0">
-                  <TextBlock Text="C" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" Foreground="{DynamicResource KeycapSoftTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding CopyHint}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" Foreground="{DynamicResource KeycapSoftTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
               </StackPanel>
             </Button>

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using ChromeSwitch.SystemLayer.Companion;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
@@ -229,7 +231,15 @@ public sealed class WindowsRegistrationService : IRegistrationService
                 changed |= CleanupBranch(CompanionProtocolRoot, CompanionProtocolCleanupKeys, journal, ref retainedUnknownData);
             }
 
+            var nativeRemoved = RemoveNative(journal);
+            changed |= nativeRemoved;
             var guidance = "请在 Windows 默认应用里重新选择 Chrome 或其他浏览器。";
+            if (nativeRemoved)
+            {
+                try { RemoveNativeFiles(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                { guidance += "本机连接文件清理不完整。"; }
+            }
             if (retainedUnknownData)
             {
                 guidance = "存在非本程序数据，未删除。" + guidance;
@@ -244,6 +254,95 @@ public sealed class WindowsRegistrationService : IRegistrationService
             return rollbackErrors.Count > 0
                 ? Failure("REG_CLEANUP_ROLLBACK_FAILED", "清理失败，且部分回滚失败，请重试。")
                 : Failure("REG_CLEANUP_FAILED", "清理失败，已尽力恢复本次删除。");
+        }
+    }
+
+    private const string NativeRoot = @"Software\Google\Chrome\NativeMessagingHosts\" + NativeBridge.Name;
+    private string HostFile(string name) => Path.Combine(Path.GetDirectoryName(_pathProvider.ExecutablePath)!, name);
+
+    private string HostManifest => JsonSerializer.Serialize(new
+    {
+        name = NativeBridge.Name,
+        description = "ChromeSwitch",
+        path = _pathProvider.ExecutablePath,
+        type = "stdio",
+        allowed_origins = new[] { NativeBridge.Origin }
+    });
+
+    internal bool NativeRegistered()
+    {
+        try
+        {
+            return ReadValue(NativeRoot, null).Text == HostFile(NativeBridge.Manifest) &&
+                File.ReadAllText(HostFile(NativeBridge.Manifest)) == HostManifest &&
+                File.ReadAllText(HostFile(NativeBridge.Marker)) == NativeBridge.Page;
+        }
+        catch (Exception e) when (IsRegistryException(e) || e is IOException) { return false; }
+    }
+
+    internal OperationResult<RegistrationSummary> RegisterNative()
+    {
+        var journal = new RegistryChangeJournal(_registry);
+        var created = new List<string>();
+        try
+        {
+            if (!TryValidateCurrentExecutable(_pathProvider.ExecutablePath))
+                return Failure("REG_PATH", "无法验证本机程序路径。");
+            var path = HostFile(NativeBridge.Manifest);
+            var old = ReadValue(NativeRoot, null);
+            if (old.Exists && old.Text != path)
+                return Failure("REG_CONFLICT", "已有其他位置的本机连接，请先从原位置清理注册。");
+            void CreateOwned(string file, string text)
+            {
+                if (File.Exists(file) && File.ReadAllText(file) == text) return;
+                using var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write);
+                created.Add(file);
+                using var writer = new StreamWriter(stream);
+                writer.Write(text);
+            }
+            CreateOwned(path, HostManifest);
+            CreateOwned(HostFile(NativeBridge.Marker), NativeBridge.Page);
+            if (!BranchExists(NativeRoot))
+            {
+                _registry.CreateKey(RegistryHive.CurrentUser, RegistryView.Default, NativeRoot).Dispose();
+                journal.RecordKeyCreated(Location(NativeRoot));
+            }
+            SetStringIfDifferent(NativeRoot, null, path, journal);
+            if (!NativeRegistered()) throw new IOException();
+            return OperationResult<RegistrationSummary>.Success(new(true, "本机连接已注册。"));
+        }
+        catch (Exception e) when (IsRegistryException(e) || e is IOException)
+        {
+            journal.Rollback();
+            foreach (var file in created)
+            {
+                try { File.Delete(file); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            return Failure("REG_NATIVE", "本机连接注册失败，请检查目录权限和同名文件。");
+        }
+    }
+
+    private bool RemoveNative(RegistryChangeJournal journal)
+    {
+        var path = HostFile(NativeBridge.Manifest);
+        if (ReadValue(NativeRoot, null).Text != path) return false;
+        DeleteValue(NativeRoot, null, journal);
+        using var key = _registry.OpenKey(RegistryHive.CurrentUser, RegistryView.Default, NativeRoot, writable: false);
+        if (key != null && key.GetValueNames().Length == 0 && key.GetSubKeyNames().Length == 0)
+        {
+            journal.RecordKeyDeleted(Location(NativeRoot));
+            _registry.DeleteKey(RegistryHive.CurrentUser, RegistryView.Default, NativeRoot);
+        }
+        return true;
+    }
+
+    private void RemoveNativeFiles()
+    {
+        foreach (var (file, expected) in new[] { (NativeBridge.Manifest, HostManifest), (NativeBridge.Marker, NativeBridge.Page) })
+        {
+            var path = HostFile(file);
+            if (File.Exists(path) && File.ReadAllText(path) == expected) File.Delete(path);
         }
     }
 

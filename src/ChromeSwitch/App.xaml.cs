@@ -71,12 +71,23 @@ public partial class App : Application
         var catalogService = new CatalogService(chromeLocator, profileReader, browserDiscovery);
         var targetResolver = new OpenTargetResolver(chromeLocator, profileReader, browserDiscovery);
         var launcher = new BrowserLauncher();
-        var linkService = new LinkHandlingService(ruleRepository, targetResolver, launcher);
+        var dual = new DualController(configRepository, targetResolver, launcher, new WindowsRegistrationService(), Dispatcher);
+        dual.Apply((await configRepository.LoadAsync(CancellationToken.None)).Config);
+        if (SystemLayer.Companion.NativeBridge.IsHost(_arguments))
+        {
+            await dual.RunNativeAsync();
+            Shutdown();
+            return;
+        }
+        var linkService = new LinkHandlingService(ruleRepository, targetResolver, launcher)
+        {
+            InteractiveLaunch = dual.LaunchAsync
+        };
         var ruleMatcher = new RuleMatcher();
         var dialogs = new UserDialogService();
         var clipboard = new ClipboardService();
         var iconExtractor = new NativeIconExtractor();
-        var pickerDialogs = new PickerDialogService(linkService, clipboard, dialogs, iconExtractor);
+        var pickerDialogs = new PickerDialogService(linkService, clipboard, dialogs, iconExtractor, dual);
         var parentInspector = new ParentProcessInspector();
         var directoryProbe = new PortableDirectoryProbe(paths);
         var startupCoordinator = new StartupCoordinator(
@@ -139,6 +150,11 @@ public partial class App : Application
             input = StartupInput.Url(extracted, StartupSource.Clipboard);
         }
 
+        if (input.Kind == StartupInputKind.Url && validator.Validate(input.RawUrl).Value is { } original)
+        {
+            if (dual.ConfirmRedirect(original) is not { } accepted) { Shutdown(); return; }
+            input = StartupInput.Url(accepted.OriginalText, input.Source);
+        }
         var plan = await startupCoordinator.CreatePlanAsync(input, _shiftPressed, CancellationToken.None)
             .ConfigureAwait(true);
         switch (plan.Kind)
@@ -164,10 +180,10 @@ public partial class App : Application
                     startupCoordinator,
                     pickerDialogs,
                     dialogs,
-                    directoryProbe).ConfigureAwait(true);
+                    directoryProbe, dual).ConfigureAwait(true);
                 break;
             case StartupPlanKind.SilentLaunch:
-                var launched = launcher.Launch(plan.LaunchRequest!);
+                var launched = await dual.LaunchAsync(plan.LaunchRequest!);
                 if (!launched.IsSuccess)
                 {
                     dialogs.Error(launched.Error!.UserMessage);
@@ -328,7 +344,7 @@ public partial class App : Application
         IStartupCoordinator startupCoordinator,
         IPickerDialogService pickerDialogs,
         IUserDialogService dialogs,
-        IPortableDirectoryProbe directoryProbe)
+        IPortableDirectoryProbe directoryProbe, DualController dual)
     {
         var viewModel = new MainViewModel(
             configRepository,
@@ -345,7 +361,7 @@ public partial class App : Application
             directoryProbe);
         await viewModel.InitializeAsync().ConfigureAwait(true);
         ThemeManager.ApplyFromConfig(viewModel.ThemePreference);
-        var window = new MainWindow(viewModel);
+        var window = new MainWindow(viewModel, dual);
         MainWindow = window;
         window.Closed += (_, _) => Shutdown();
         window.Show();

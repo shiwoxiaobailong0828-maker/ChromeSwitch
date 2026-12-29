@@ -54,6 +54,13 @@ internal sealed class TargetItemViewModel : ViewModelBase
         internal set => SetProperty(ref _number, value);
     }
 
+    private string? _shortcut;
+    public string Shortcut
+    {
+        get => _shortcut ?? Number.ToString();
+        internal set => SetProperty(ref _shortcut, value);
+    }
+
     internal bool IsChrome => Target.Kind == OpenTargetKind.ChromeProfile;
 
     internal string Initial

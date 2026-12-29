@@ -34,6 +34,18 @@ internal sealed class PickerViewModel : ViewModelBase
     private TargetItemViewModel? _selectedItem;
     private bool _rememberHost;
     private bool _isOtherExpanded;
+    private readonly DualController? _dual;
+    internal DualSettings Settings { get; }
+    public bool Paired => Settings.Paired;
+    public bool CanOpenBoth => Paired && Settings.AllowBoth;
+    public bool CanSplit => CanOpenBoth && Settings.AllowSplit;
+    public string PairHint => $"双开  {Settings.Keys[2]}";
+    public string SplitHint => $"分屏  {Settings.Keys[3]}";
+    public string CopyHint => Settings.Keys[4].ToString();
+    public string PrivateHint => Settings.Keys[5].ToString();
+    public string RememberHint => Settings.Keys[6].ToString();
+    public string PairLabel => $"A · {Settings.Keys[0]}     B · {Settings.Keys[1]}";
+    private bool IsCompact => Paired && Settings.Compact && !IsSearchOpen && !IsOtherExpanded;
     private bool _isSearchOpen;
     private string _searchText = string.Empty;
 
@@ -44,8 +56,12 @@ internal sealed class PickerViewModel : ViewModelBase
         IEnumerable<UserError> warnings,
         ILinkHandlingService linkHandlingService,
         IClipboardService clipboardService,
-        IUserDialogService dialogService)
+        IUserDialogService dialogService,
+        DualController? dual = null,
+        DualSettings? settings = null)
     {
+        _dual = dual;
+        Settings = settings ?? dual?.Settings ?? new();
         Session = session ?? throw new ArgumentNullException(nameof(session));
         ArgumentNullException.ThrowIfNull(catalog);
         _linkHandlingService = linkHandlingService ??
@@ -59,7 +75,10 @@ internal sealed class PickerViewModel : ViewModelBase
         ShowTrackingBadge = session.StripTrackingParameters && UrlSanitizer.HasTrackingParameters(session.Url);
 
         ChromeItems = new ObservableCollection<TargetItemViewModel>(
-            catalog.VisibleChromeProfiles.Select((profile, index) => new TargetItemViewModel(
+            catalog.VisibleChromeProfiles.OrderBy(p => Settings.Slot(p.ProfileId) switch
+            {
+                0 => 0, 1 => 1, _ => 2
+            }).Select((profile, index) => new TargetItemViewModel(
                 new OpenTarget(OpenTargetKind.ChromeProfile, profile.ProfileId),
                 profile.DisplayName,
                 profile.Subtitle,
@@ -94,6 +113,12 @@ internal sealed class PickerViewModel : ViewModelBase
         SelectedItem = highlighted ?? ChromeItems.FirstOrDefault() ?? OtherItems.FirstOrDefault();
         _isOtherExpanded = (ChromeItems.Count == 0 && OtherItems.Count > 0) ||
                            (highlighted is { IsChrome: false });
+        if (Paired)
+        {
+            if (highlighted != null && (!highlighted.IsChrome || Settings.Slot(highlighted.Id) < 0) ||
+                ChromeItems.All(x => Settings.Slot(x.Id) < 0)) _isOtherExpanded = true;
+            ApplySearchFilter();
+        }
         SourceAppBadge = string.IsNullOrWhiteSpace(session.SourceAppName)
             ? string.Empty
             : $"来自 {session.SourceAppName}";
@@ -106,6 +131,8 @@ internal sealed class PickerViewModel : ViewModelBase
             .Select(warning => warning.UserMessage)
             .Distinct()
             .ToList();
+        if (Paired && ChromeItems.Count(x => Settings.Slot(x.Id) >= 0) < 2)
+            messages.Insert(0, "配对账号已隐藏或不可用，相应快捷键已停用。请到管理中心检查。");
         if (session.ForcedByShift)
         {
             messages.Insert(0, "已按 Shift 跳过本次自动分流，原规则未改变。");
@@ -159,11 +186,14 @@ internal sealed class PickerViewModel : ViewModelBase
 
     public bool HasOtherItems => DisplayedOtherItems.Count > 0;
 
-    public bool ShowExpandToggle => !IsSearchOpen && DisplayedChromeItems.Count > 0 && DisplayedOtherItems.Count > 0;
+    public bool ShowExpandToggle => !IsSearchOpen && DisplayedChromeItems.Count > 0 &&
+        (OtherItems.Count > 0 || Paired && Settings.Compact && ChromeItems.Any(x => Settings.Slot(x.Id) < 0));
 
     public bool ShowOtherItems => DisplayedOtherItems.Count > 0 && (IsOtherExpanded || IsSearchOpen || DisplayedChromeItems.Count == 0);
 
-    public string OtherToggleText => IsOtherExpanded
+    public string OtherToggleText => Paired && Settings.Compact
+        ? (IsOtherExpanded ? "收起其他账号和浏览器  ▲" : "所有账号和浏览器  ▼")
+        : IsOtherExpanded
         ? $"收起其他浏览器 ({DisplayedOtherItems.Count}) ▲"
         : $"其他浏览器 ({DisplayedOtherItems.Count}) ▼";
 
@@ -175,6 +205,7 @@ internal sealed class PickerViewModel : ViewModelBase
             if (SetProperty(ref _isOtherExpanded, value))
             {
                 Notify(nameof(ShowOtherItems));
+                if (Paired && Settings.Compact) ApplySearchFilter();
                 Notify(nameof(OtherToggleText));
             }
         }
@@ -189,6 +220,7 @@ internal sealed class PickerViewModel : ViewModelBase
             {
                 Notify(nameof(ShowExpandToggle));
                 Notify(nameof(ShowOtherItems));
+                if (Paired && Settings.Compact) ApplySearchFilter();
                 if (!value && _searchText.Length > 0)
                 {
                     SearchText = string.Empty;
@@ -255,7 +287,7 @@ internal sealed class PickerViewModel : ViewModelBase
     }
 
     private IReadOnlyList<TargetItemViewModel> ActiveItems =>
-        DisplayedChromeItems.Concat(DisplayedOtherItems).ToArray();
+        IsCompact ? DisplayedChromeItems.ToArray() : DisplayedChromeItems.Concat(DisplayedOtherItems).ToArray();
 
     internal void OpenSearch()
     {
@@ -264,6 +296,8 @@ internal sealed class PickerViewModel : ViewModelBase
 
     internal void CloseSearch()
     {
+        if (Paired && SelectedItem != null && (!SelectedItem.IsChrome || Settings.Slot(SelectedItem.Id) < 0))
+            IsOtherExpanded = true;
         IsSearchOpen = false;
         if (SelectedItem is { IsChrome: false })
         {
@@ -325,19 +359,28 @@ internal sealed class PickerViewModel : ViewModelBase
 
     internal Task SelectNumberWithPrivateAsync(int number, bool privateMode)
     {
-        var active = ActiveItems;
-        if (number < 1 || number > active.Count)
-        {
-            return Task.CompletedTask;
-        }
-
-        var item = active[number - 1];
+        var item = ActiveItems.FirstOrDefault(i => i.Number == number);
+        if (item == null) return Task.CompletedTask;
         if (privateMode && !item.IsChrome && item.SupportsPrivate)
         {
             return SelectItemWithModeAsync(item, LaunchMode.Private);
         }
 
         return SelectItemAsync(item, privateMode);
+    }
+
+    internal async Task OpenBothAsync(bool split)
+    {
+        if (_dual == null || !CanOpenBoth || split && !CanSplit || !BeginSubmit()) return;
+        try
+        {
+            if (await _dual.OpenAsync(Session.Url, layout: split ? Settings.Layout : null))
+                Complete(false);
+        }
+        finally
+        {
+            if (State == PickerState.Submitting) ResetToSelecting();
+        }
     }
 
     internal Task OpenSelectedAsync()
@@ -485,15 +528,17 @@ internal sealed class PickerViewModel : ViewModelBase
             (item.Subtitle?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
             item.Id.Contains(query, StringComparison.OrdinalIgnoreCase);
 
-        var matchedChrome = ChromeItems.Where(Matches).ToArray();
+        var matchedChrome = ChromeItems.Where(item => !IsCompact || Settings.Slot(item.Id) >= 0).Where(Matches).ToArray();
         var matchedOther = OtherItems.Where(Matches).ToArray();
 
         DisplayedChromeItems.Clear();
         DisplayedOtherItems.Clear();
-        var number = 1;
+        var number = Paired ? 3 : 1;
         foreach (var item in matchedChrome)
         {
-            item.Number = number++;
+            var slot = Settings.Slot(item.Id);
+            item.Number = slot >= 0 ? slot + 1 : number++;
+            item.Shortcut = slot >= 0 ? Settings.Keys[slot].ToString() : item.Number.ToString();
             DisplayedChromeItems.Add(item);
         }
 

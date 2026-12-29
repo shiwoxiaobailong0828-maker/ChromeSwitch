@@ -39,6 +39,22 @@ public sealed class BrowserLauncher : IBrowserLauncher
         _urlValidator = urlValidator ?? throw new ArgumentNullException(nameof(urlValidator));
     }
 
+    internal int OpenHandoff(ResolvedLaunchTarget target, Guid ticket)
+    {
+        if (target.Target.Kind != OpenTargetKind.ChromeProfile ||
+            !TargetIdValidator.IsValid(target.Target.Id) ||
+            !_pathValidator.TryGetLocalExecutable(target.ExecutablePath, out var chrome) ||
+            IsCurrentExecutable(chrome))
+            throw new InvalidOperationException();
+        var marker = Path.Combine(Path.GetDirectoryName(_pathProvider.ExecutablePath)!, Companion.NativeBridge.Marker);
+        if (!File.Exists(marker) || File.ReadAllText(marker) != Companion.NativeBridge.Page)
+            throw new IOException();
+        var start = new ProcessStartInfo(chrome) { UseShellExecute = false };
+        start.ArgumentList.Add($"--profile-directory={target.Target.Id}");
+        start.ArgumentList.Add(new Uri(marker).AbsoluteUri + "#" + ticket.ToString("N"));
+        return _processStarter.Start(start);
+    }
+
     public OperationResult<ProcessLaunchResult> Launch(LaunchRequest request)
     {
         if (request is null ||

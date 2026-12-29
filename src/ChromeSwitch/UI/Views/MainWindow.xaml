@@ -186,6 +186,8 @@
         </Grid>
       </Border>
 
+      <ContentControl x:Name="DualHost" IsEnabled="{Binding CanSaveConfig}" />
+
       <!-- Load Warnings / Issues -->
       <ItemsControl ItemsSource="{Binding LoadIssues}" Margin="0,0,0,10">
         <ItemsControl.ItemTemplate>

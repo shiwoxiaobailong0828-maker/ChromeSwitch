@@ -85,6 +85,8 @@ public sealed record AppConfig
 
     public OtherBrowserDisplayPreferences OtherBrowsers { get; }
 
+    internal DualSettings Dual { get; init; } = new();
+
     public string? Theme { get; }
 
     public bool StripTrackingParameters { get; }

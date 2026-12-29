@@ -12,14 +12,16 @@ internal sealed class PickerDialogService : IPickerDialogService
     private readonly ILinkHandlingService _linkHandlingService;
     private readonly IClipboardService _clipboardService;
     private readonly IUserDialogService _dialogService;
+    private readonly DualController? _dual;
     private readonly IIconExtractor _iconExtractor;
 
     internal PickerDialogService(
         ILinkHandlingService linkHandlingService,
         IClipboardService clipboardService,
         IUserDialogService dialogService,
-        IIconExtractor iconExtractor)
+        IIconExtractor iconExtractor, DualController? dual = null)
     {
+        _dual = dual;
         _linkHandlingService = linkHandlingService ??
             throw new ArgumentNullException(nameof(linkHandlingService));
         _clipboardService = clipboardService ?? throw new ArgumentNullException(nameof(clipboardService));
@@ -42,7 +44,7 @@ internal sealed class PickerDialogService : IPickerDialogService
             plan.Warnings,
             _linkHandlingService,
             _clipboardService,
-            _dialogService);
+            _dialogService, _dual);
         var isDark = Styles.ThemeManager.IsDarkTheme;
         foreach (var item in viewModel.ChromeItems.Concat(viewModel.OtherItems))
         {

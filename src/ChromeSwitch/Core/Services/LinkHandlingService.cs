@@ -9,6 +9,8 @@ public sealed class LinkHandlingService : ILinkHandlingService
     private readonly IOpenTargetResolver _targetResolver;
     private readonly IBrowserLauncher _browserLauncher;
 
+    internal Func<LaunchRequest, Task<OperationResult<ProcessLaunchResult>>>? InteractiveLaunch { get; init; }
+
     public LinkHandlingService(
         IRuleRepository ruleRepository,
         IOpenTargetResolver targetResolver,
@@ -74,7 +76,8 @@ public sealed class LinkHandlingService : ILinkHandlingService
 
         var launchUrl = UrlSanitizer.ApplyIfNeeded(session.Url, session.StripTrackingParameters);
         var request = new LaunchRequest(resolved.Value!, launchUrl, mode);
-        var launched = _browserLauncher.Launch(request);
+        var launched = InteractiveLaunch == null ? _browserLauncher.Launch(request) :
+            await InteractiveLaunch(request).ConfigureAwait(false);
         if (!launched.IsSuccess)
         {
             return Failure(ruleSaved

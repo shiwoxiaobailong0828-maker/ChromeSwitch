@@ -1,50 +1,55 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="utf-8">
   <style>
-    body {
-      width: 248px;
-      margin: 0;
-      padding: 12px;
-      background: #1B1D24;
-      color: #F3F4F6;
-      font-family: "Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif;
-    }
-    .title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-    .host {
-      font-size: 11.5px;
-      color: #9CA3AF;
-      background: #252833;
-      border: 1px solid #2F3545;
-      border-radius: 6px;
-      padding: 5px 8px;
-      margin: 8px 0 10px 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    button {
-      width: 100%;
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid #3B82F6;
-      background: #3B82F6;
-      color: #FFFFFF;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover { background: #60A5FA; border-color: #60A5FA; }
-    button:disabled { opacity: 0.45; cursor: default; }
-    .hint { font-size: 11px; color: #6B7280; margin-top: 8px; line-height: 1.4; }
+    :root{color-scheme:light dark;--ink:#3b2b24;--bg:#fff7ef;--panel:#fffefd;--muted:#795e4d;--line:#eeded0}
+    @media(prefers-color-scheme:dark){:root{--ink:#ffece0;--bg:#251d19;--panel:#342a25;--muted:#d1b6a4;--line:#584338}}
+    *{box-sizing:border-box} body{width:332px;margin:0;padding:18px;font:13px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;background:var(--bg);color:var(--ink)}
+    header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    strong{font-size:17px} #profile{font-size:12px;color:var(--muted)}
+    #host{margin:6px 0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    button,select{border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--panel);color:var(--ink);cursor:pointer;font:inherit}
+    button{flex:1;font-weight:600} button:hover{border-color:#d27547} button:disabled{opacity:.52;cursor:default}
+    #switch{background:#b34b16;color:white;border-color:#b34b16}
+    .row{margin-bottom:8px} details,p,#status,#host{color:var(--muted)}
+    summary{cursor:pointer} #status{padding:6px 0;font-size:12px;white-space:pre-line}
+    #transfer{padding:10px 0} details{border-top:1px solid var(--line);padding-top:12px}
+    small{display:block;margin:6px 0 10px;white-space:pre-line}
+    #keys,#permissions{width:100%;margin-bottom:6px}
   </style>
 </head>
 <body>
-  <div class="title">ChromeSwitch 换号助手</div>
-  <div id="host" class="host">读取当前标签页...</div>
-  <button id="open-btn" disabled>换个账号 / 浏览器打开</button>
-  <div class="hint">仅调用本地 chromeswitch:// 协议弹出选号窗；纯离线、零上传。</div>
+  <header><strong>ChromeSwitch</strong><span id="profile">检查配对…</span></header>
+  <div id="host">读取当前网址…</div>
+  <div class="row">
+    <button id="switch" data-action="switch">切换账号</button>
+    <button data-action="picker">完整选号</button>
+  </div>
+  <div class="row">
+    <button data-action="both">双账号打开</button>
+    <button data-action="split" title="新建两个窗口并排列">新窗口分屏</button>
+  </div>
+  <section id="transfer" hidden>
+    <div class="row">
+      <select id="scope" aria-label="标签页范围">
+        <option value="current">当前标签页</option>
+        <option value="selected">选中的标签页</option>
+        <option value="all">当前窗口全部标签页</option>
+      </select>
+      <button id="batch">传送</button>
+    </div>
+  </section>
+  <div id="status" role="status"></div>
+  <details id="settings">
+    <summary>连接与键盘快捷键</summary>
+    <p>在两个 Chrome 账号分别启用标签页权限，用于接收网页和查重。分屏还需显示器布局权限。随后在桌面端点击「连接 A 和 B」。</p>
+    <button id="permissions">启用标签页权限</button>
+    <button id="display" style="width:100%">启用分屏权限</button>
+    <small id="bindings"></small>
+    <button id="keys">自定义浏览器快捷键</button>
+  </details>
+  <script src="common.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

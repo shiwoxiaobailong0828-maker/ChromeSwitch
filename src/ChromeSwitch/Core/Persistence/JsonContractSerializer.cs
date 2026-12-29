@@ -377,6 +377,22 @@ internal sealed class JsonContractSerializer
         return document.Root;
     }
 
+    internal static readonly JsonSerializerOptions DualJson = new(JsonSerializerDefaults.Web)
+    {
+        AllowDuplicateProperties = false,
+        PropertyNameCaseInsensitive = false
+    };
+
+    internal JsonObject MergeDual(ConfigDocument document, DualSettings dual)
+    {
+        EnsureConfigShape(document.Root);
+        var block = document.Root["dual"] as JsonObject ?? new JsonObject();
+        foreach (var pair in JsonSerializer.SerializeToNode(dual, DualJson)!.AsObject())
+            block[pair.Key] = pair.Value?.DeepClone();
+        if (block.Parent == null) document.Root["dual"] = block;
+        return document.Root;
+    }
+
     internal JsonObject MergeAutoSave(ConfigDocument document, bool enabled)
     {
         EnsureConfigShape(document.Root);
@@ -483,6 +499,7 @@ internal sealed class JsonContractSerializer
                     "theme",
                     "stripTrackingParameters",
                     "autoSavePreferences",
+                    "dual",
                     "sourceAppRules"))
             {
                 return ConfigFailure(
@@ -545,13 +562,20 @@ internal sealed class JsonContractSerializer
                 return ConfigFailure(fileName, "JSON_ROOT", "根节点必须是对象。", exists);
             }
 
+            var dual = new DualSettings();
+            if (root.TryGetProperty("dual", out var dualElement))
+            {
+                dual = dualElement.Deserialize<DualSettings>(DualJson) ?? throw new JsonException();
+                if (dual.Validate() is { } error)
+                    return ConfigFailure(fileName, "CONFIG_DUAL", error, exists);
+            }
             var config = new AppConfig(
                 new ChromeDisplayPreferences(chrome.Order, chrome.Hidden),
                 new OtherBrowserDisplayPreferences(other.Order, other.Hidden),
                 theme,
                 stripTracking,
                 autoSave,
-                sourceAppRules);
+                sourceAppRules) { Dual = dual };
             var warnings = chrome.Warnings.Concat(other.Warnings).Concat(extraWarnings).ToArray();
             return new ConfigDocument(
                 nodeRoot,

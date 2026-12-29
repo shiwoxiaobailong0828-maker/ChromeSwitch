@@ -120,6 +120,16 @@ public sealed class JsonConfigRepository : IConfigRepository, IScopedConfigRepos
             cancellationToken).ConfigureAwait(false);
     }
 
+    internal Task<OperationResult<AppConfig>> SaveDualAsync(DualSettings dual)
+    {
+        if (dual.Validate() is { } error) return Task.FromResult(Failure("CONFIG_DUAL", error));
+        return Task.Run(() => _lock.Run(() => SaveSettingCore(
+            doc => _serializer.MergeDual(doc, dual),
+            cfg => (cfg.Dual with { Favorites = dual.Favorites }) == dual &&
+                   cfg.Dual.Favorites.SequenceEqual(dual.Favorites)
+                ? null : new UserError("JSON_VERIFY", "双账号设置未完整写入。"))));
+    }
+
     public async Task<OperationResult<AppConfig>> SaveThemeAsync(
         string? theme,
         CancellationToken cancellationToken)
