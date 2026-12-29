@@ -100,7 +100,13 @@ public sealed class DeliveryTests
         var single = await RequestAsync("switch");
         Assert.True(single.GetProperty("picker").GetBoolean());
         Assert.False(single.GetProperty("ok").GetBoolean());
-        var batch = await RequestAsync("batch","Profile 1");
+        var stale = await RequestAsync("batch","Profile 1");
+        Assert.Contains("目标账号已变更", stale.GetProperty("error").GetString());
+        var status = await RequestAsync("status","Profile 1");
+        var destination = status.GetProperty("destination").GetString();
+        Assert.Equal("Default",destination);
+        var batch = JsonSerializer.SerializeToElement(await controller.HandleAsync(
+            new Request("batch","Profile 1",[Url], Destination:destination)));
         Assert.False(batch.GetProperty("ok").GetBoolean());
         Assert.False(batch.GetProperty("picker").GetBoolean());
         Assert.Contains("失败 1", batch.GetProperty("summary").GetString());

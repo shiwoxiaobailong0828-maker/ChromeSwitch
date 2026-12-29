@@ -87,6 +87,9 @@ async function stop() {
 }
 const workerTargets=async()=> (await targets()).filter(t=>t.url===origin+"background.js" && t.type==="service_worker");
 async function grantPermissions(worker) {
+  // DevTools can enumerate a worker before the extension APIs are injected.
+  await until(()=>worker('typeof chrome!=="undefined" && !!chrome.permissions?.getAll && typeof act==="function"'),
+    "extension API initialization");
   const grants=await worker("chrome.permissions.getAll()");
   for (const name of ["tabs","system.display"]) assert.ok(!grants.permissions.includes(name));
   const tab=await worker('chrome.tabs.create({url:chrome.runtime.getURL("popup.html")})');
@@ -120,14 +123,16 @@ async function transfer() {
   const first=await until(async()=>(await workerTargets())[0],"A worker");
   const a=await attach(first);
   await grantPermissions(a);
-  execFileSync(chrome,["--profile-directory=Profile 1","about:blank#temporary-b"],{stdio:"ignore",timeout:12000});
+  const aPages=new Set((await targets()).filter(t=>t.type==="page").map(t=>t.id));
+  execFileSync(chrome,["--profile-directory=Profile 1","about:blank"],{stdio:"ignore",timeout:12000});
   const second=await until(async()=>(await workerTargets()).find(t=>t.id!==first.id),"new B worker");
   const initialB=await attach(second);
   await grantPermissions(initialB);
   // Exercise a cold destination by closing its last window before binding.
-  const blank=await until(async()=>(await targets()).find(t=>t.url==="about:blank#temporary-b"),"temporary B tab");
-  await initialB('chrome.windows.getAll().then(ws=>{for (const w of ws) chrome.windows.remove(w.id);})');
-  await until(async()=>!(await targets()).some(t=>t.id===blank.id),"last B tab closed");
+  const bPages=async()=>(await targets()).filter(t=>t.type==="page" && !aPages.has(t.id));
+  assert.ok((await bPages()).length>0);
+  await initialB('setTimeout(async()=>{for (const w of await chrome.windows.getAll()) chrome.windows.remove(w.id);},100); true');
+  await until(async()=>!(await bPages()).length,"last B tab closed");
   execFileSync("pwsh",["-NoProfile","-File","tests/ConnectProfiles.ps1",exe],{stdio:"inherit",timeout:65000});
   const profile='chrome.storage.local.get("profile").then(r=>r.profile)';
   assert.equal(await a(profile),"Default");
@@ -147,7 +152,12 @@ async function transfer() {
   assert.equal(await b(profile),"Profile 1");
   assert.equal((await tabs(b)).filter(t=>t===url).length,1);
   assert.ok((await tabs(a)).includes(url));
-  const batch=await a('act("batch",null,null,'+JSON.stringify({urls:[url,other],skipped:1})+')');
+  const status=await a('chrome.runtime.sendNativeMessage(HOST,{action:"status",profile:"Default"})');
+  assert.equal(status.destination,"Profile 1");
+  const stale=await a('act("batch",null,null,'+JSON.stringify({urls:[other],destination:"Profile 9"})+')');
+  assert.match(stale.error,/目标账号已变更/);
+  assert.ok(!(await tabs(b)).includes(other));
+  const batch=await a('act("batch",null,null,'+JSON.stringify({urls:[url,other],skipped:1,destination:status.destination})+')');
   assert.equal(batch.ok,true,JSON.stringify(batch));
   assert.equal(batch.summary,"新开 1 · 已存在 1 · 跳过 1 · 失败 0");
   assert.deepEqual((await tabs(b)).filter(t=>[url,other].includes(t)),[url,other]);
@@ -162,6 +172,28 @@ async function transfer() {
   ]);
   assert.equal((await tabs(b)).filter(t=>t===concurrent).length,1);
   console.log("Concurrent real senders opened one tab and reused it once");
+  // Each native request must observe the current on-disk policy.
+  const setPolicy=duplicates=>fs.writeFileSync(path.join(root,"config.json"),
+    JSON.stringify({...config,dual:{...config.dual,duplicates}}));
+  setPolicy(0);
+  const fresh=await switchTab(a,concurrent);
+  assert.equal(fresh.ok,true,JSON.stringify(fresh));
+  assert.equal(fresh.summary,"新开 1 · 已存在 0 · 跳过 0 · 失败 0");
+  assert.equal((await tabs(b)).filter(t=>t===concurrent).length,2);
+  await until(async()=>!(await targets()).some(t=>t.url.startsWith(origin+"receive.html")),"previous receipt");
+  setPolicy(2);
+  const asked=a('act("batch",null,null,'+JSON.stringify({urls:[url,other],destination:status.destination})+')');
+  const question=await until(async()=>(await targets()).find(t=>t.url.startsWith(origin+"receive.html")),"Ask prompt");
+  const answer=await attach(question);
+  await until(()=>answer('document.getElementById("choices")?.hidden===false'),"duplicate choices");
+  assert.match(await answer('document.getElementById("status").textContent'),/有 2 个重复网址/);
+  await answer('document.getElementById("reuse").click()');
+  const reuse=await asked;
+  assert.equal(reuse.ok,true,JSON.stringify(reuse));
+  assert.equal(reuse.summary,"新开 0 · 已存在 2 · 跳过 0 · 失败 0");
+  assert.deepEqual((await tabs(b)).filter(t=>[url,other].includes(t)),[url,other]);
+  setPolicy(1);
+  console.log("New and Ask policies, single batch confirmation and reuse counts passed");
   const bothUrl="https://both.example/tab";
   const both=await a('act("both",{url:"'+bothUrl+'"})');
   assert.equal(both.ok,true,JSON.stringify(both));

@@ -19,6 +19,8 @@ actions.forEach(button => {
   button.onclick = () => run(button.dataset.action);
 });
 el("batch").onclick = async () => {
+  if (!await chrome.permissions.contains({permissions:["tabs"]}))
+    return note("标签页权限已变更，请重新打开扩展授权。");
   const scope = el("scope").value;
   const tabs = scope === "current" ? [tab] : await chrome.tabs.query(
     scope === "selected" ? {highlighted:true,currentWindow:true} : {currentWindow:true});
@@ -26,7 +28,7 @@ el("batch").onclick = async () => {
   if (!urls.length || urls.length > 100) return note("每批请选择 1–100 个有效网页。");
   const destination = state.slot === 0 ? "B" : "A";
   if (confirm("向账号 " + destination + " 传送 " + urls.length + " 个网页？将跳过 " + skipped + " 个页面，保留原标签页。"))
-    await run("batch",{urls,skipped});
+    await run("batch",{urls,skipped,destination:state.destination});
 };
 el("keys").onclick = () => chrome.tabs.create({url:"chrome://extensions/shortcuts"});
 for (const [id, permission] of [["permissions","tabs"],["display","system.display"]]) {
@@ -55,7 +57,7 @@ for (const [id, permission] of [["permissions","tabs"],["display","system.displa
   state = profile ? await chrome.runtime.sendNativeMessage(HOST,{action:"status",profile}).catch(() => ({})) : {};
   el("settings").open = !state.paired || !tabs;
   el("profile").textContent = state.paired ? (state.slot === 0 ? "A → B" : "B → A") : "未连接";
-  el("transfer").hidden = !(state.paired && state.allowBatch && tabs && !tab?.incognito);
+  el("transfer").hidden = !(state.paired && state.destination && state.allowBatch && tabs && !tab?.incognito);
   const available = {picker:true,switch:!state.paired || state.allowSwitch,both:state.allowBoth,split:state.allowBoth && state.allowSplit};
   for (const button of actions)
     button.disabled = !url || tab.incognito || !available[button.dataset.action];

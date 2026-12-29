@@ -163,9 +163,13 @@ internal sealed class DualController(
     internal async Task<object> HandleAsync(Request request)
     {
         var slot = Settings.Slot(request.Profile);
+        var destination = slot switch { 0 => Settings.B, 1 => Settings.A, _ => null };
         if (request.Action == "status")
-            return new { paired = slot >= 0, slot, Settings.AllowBatch, Settings.AllowSwitch, Settings.AllowBoth, Settings.AllowSplit };
+            return new { paired = slot >= 0, slot, destination, Settings.AllowBatch, Settings.AllowSwitch,
+                Settings.AllowBoth, Settings.AllowSplit };
         if (slot < 0) return new { picker = true, error = "请在管理中心重新连接 A 和 B。" };
+        if (request.Action == "batch" && !string.Equals(request.Destination, destination, StringComparison.OrdinalIgnoreCase))
+            return new { error = "目标账号已变更或助手版本不匹配。请重新打开新版扩展，确认目标后再传送。" };
         if (request.Urls is not { Length: > 0 and <= 100 } ||
             request.Urls.Sum(s => (long)(s?.Length ?? 0)) > 140000 ||
             request.Action != "batch" && request.Urls.Length != 1)

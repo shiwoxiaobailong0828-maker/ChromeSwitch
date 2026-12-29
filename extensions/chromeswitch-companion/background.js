@@ -46,7 +46,7 @@ async function act(action, tab, link, batch) {
   let reply;
   try {
     reply = await chrome.runtime.sendNativeMessage(HOST,
-      {action,profile,urls:batch?.urls || [url],skipped:batch?.skipped || 0});
+      {action,profile,urls:batch?.urls || [url],skipped:batch?.skipped || 0,destination:batch?.destination});
   } catch {
     reply = {error:"本机连接不可用，请在管理中心连接 A 和 B。",picker:action === "switch"};
   }

@@ -26,7 +26,9 @@ port.onMessage.addListener(async message => {
   try {
     result = await receiveJob(message, chrome, ask, delivery.signal);
   } catch {
-    result = {error:"未确认操作结果，请先检查目标窗口。", failed:message.urls.length};
+    // A thrown error can come after tabs were created. Never mark the entire
+    // batch as a known failure or authorize an unsafe retry.
+    result = {error:"未确认操作结果，请先检查目标窗口。"};
   }
   if (!delivery.signal.aborted) port.postMessage(result);
 });

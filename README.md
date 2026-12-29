@@ -5,7 +5,7 @@
 
 **[已发布的 Windows x64 单文件版](https://github.com/shiwoxiaobailong0828-maker/ChromeSwitch/releases/latest/download/ChromeSwitch.exe)** · [v1.4.0 更新说明](releases/v1.4.0.md)
 
-升级时退出 ChromeSwitch，先备份同目录中的 `config.json` 和 `rules.json`（若有），只替换原位置的 `ChromeSwitch.exe`。保持路径不变即可沿用原注册信息。
+升级时退出 ChromeSwitch，先备份同目录中的 `config.json` 和 `rules.json`（若有），替换原位置的 `ChromeSwitch.exe`。使用换号助手时，请同时更新完整的 `chromeswitch-companion` 目录，在两个 Chrome 配置中分别重新加载扩展并重新连接。保持路径不变即可沿用原注册信息。
 
 ## 1.4.0 双账号功能
 
@@ -73,6 +73,8 @@ ChromeSwitch.exe --clipboard
 ```powershell
 # 运行构建与全量自动化测试
 dotnet test ChromeSwitch.sln
+# 使用 Node.js 24 检查扩展
+node --test-reporter=tap tests/companion.test.cjs
 
 # 发布自包含单文件正式版（输出至 artifacts/publish/win-x64/ChromeSwitch.exe）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build.ps1

@@ -8,7 +8,7 @@ using ChromeSwitch.SystemLayer.Processes;
 namespace ChromeSwitch.SystemLayer.Companion;
 
 internal sealed record Request(string Action, string? Profile = null, string[]? Urls = null,
-    string? Ticket = null, int Skipped = 0);
+    string? Ticket = null, int Skipped = 0, string? Destination = null);
 internal sealed record Delivery(string Profile, string[] Urls, string Policy, string? Layout, int Slot, bool Bind = false);
 internal sealed record Receipt(int Opened = 0, int Reused = 0, int Failed = 0, int Skipped = 0,
     string? Error = null, bool Unavailable = false, int ProcessId = 0, bool Bound = false)
