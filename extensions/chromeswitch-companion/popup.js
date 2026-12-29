@@ -8,7 +8,8 @@ async function run(action, batch) {
   try {
     note("正在处理…");
     const reply = await chrome.runtime.sendMessage({action,tab:{url:tab.url,id:tab.id,incognito:tab.incognito},batch});
-    if (reply.error || reply.summary && (batch || !reply.ok)) note(reply.error || reply.summary);
+    const message = receiptMessage(reply, batch);
+    if (message) note(message);
     else window.close();
   } catch { note("操作未确认，请检查目标账号。"); }
   finally { buttons.forEach(b => b.disabled = false); }
@@ -32,6 +33,7 @@ for (const [id, permission] of [["permissions","tabs"],["display","system.displa
   el(id).onclick = async () => {
     try {
       if (await chrome.permissions.request({permissions:[permission]})) location.reload();
+      else note("未授权，可稍后重新启用。");
     } catch { note("无法授权，请检查扩展设置。"); }
   };
 }
@@ -54,7 +56,7 @@ for (const [id, permission] of [["permissions","tabs"],["display","system.displa
   el("settings").open = !state.paired || !tabs;
   el("profile").textContent = state.paired ? (state.slot === 0 ? "A → B" : "B → A") : "未连接";
   el("transfer").hidden = !(state.paired && state.allowBatch && tabs && !tab?.incognito);
-  const available = {picker:true,switch:state.allowSwitch,both:state.allowBoth,split:state.allowBoth && state.allowSplit};
+  const available = {picker:true,switch:!state.paired || state.allowSwitch,both:state.allowBoth,split:state.allowBoth && state.allowSplit};
   for (const button of actions)
     button.disabled = !url || tab.incognito || !available[button.dataset.action];
 })();

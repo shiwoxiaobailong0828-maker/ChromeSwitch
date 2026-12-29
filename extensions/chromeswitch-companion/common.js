@@ -19,29 +19,50 @@ function splitBounds(displays, layout, side) {
            width: side === 0 ? boundary : width - boundary, height };
 }
 
+function receiptMessage(reply, batch) {
+  if (reply.error) return batch && reply.summary ? reply.error + "\n" + reply.summary : reply.error;
+  if (reply.ok !== true) return reply.summary || "操作未确认，请检查目标账号。";
+  return batch ? reply.summary : null;
+}
+
 function selectedLinks(tabs) {
   const urls = tabs.filter(t => !t.incognito && webUrl(t.pendingUrl || t.url))
     .sort((a, b) => a.index - b.index).map(t => t.pendingUrl || t.url);
   return { urls, skipped: tabs.length - urls.length };
 }
 
-async function receiveJob(job, api, ask) {
+// Different delivery tabs share this lock only within the same Chrome profile.
+// Hold it through the final activation so a later job sees newly created tabs.
+async function receiveJob(job, api, ask, signal) {
+  return navigator.locks.request("chromeswitch-receive", {signal},
+    () => deliver(job, api, ask, signal));
+}
+
+async function deliver(job, api, ask, signal) {
+  const unavailable = error => ({error, failed:job.urls.length, unavailable:true});
+  if (!await api.permissions.contains({permissions:["tabs"]}))
+    return unavailable("请在目标账号的扩展中重新启用标签页权限。");
+  signal?.throwIfAborted();
   const result = { opened: 0, reused: 0, failed: 0 };
   if (job.bind) {
     await api.storage.local.set({profile: job.profile});
-    return result;
+    return {...result, bound:true};
   }
   const {profile} = await api.storage.local.get("profile");
   if (!profile || profile !== job.profile)
-    return {error:"目标账号尚未配对，请重新连接 A 和 B。", failed: job.urls.length};
-  if (!job.urls.length || !job.urls.every(webUrl)) return {error:"链接格式无效。", failed:1};
+    return unavailable("目标账号尚未配对，请重新连接 A 和 B。");
+  if (!job.urls.length || !job.urls.every(webUrl)) return {error:"链接格式无效。", failed:job.urls.length};
   if (job.layout) {
     let bounds;
     try {
       bounds = splitBounds(await api.system.display.getInfo(), job.layout, job.slot);
     } catch { /* display permission is optional */ }
-    if (!bounds) return {error:"请在两个账号的扩展中启用分屏权限。", failed:1};
-    const win = await api.windows.create({url:job.urls[0], type:"normal", state:"normal", ...bounds});
+    if (!bounds) return unavailable("请在两个账号的扩展中启用分屏权限。");
+    signal?.throwIfAborted();
+    let win;
+    try {
+      win = await api.windows.create({url:job.urls[0], type:"normal", state:"normal", ...bounds});
+    } catch { return unavailable("无法创建分屏窗口，请检查显示器设置。"); }
     result.opened++;
     try {
       // Only this newly-created window is eligible for repositioning.
@@ -50,9 +71,15 @@ async function receiveJob(job, api, ask) {
     return result;
   }
 
+  const receiver = await api.windows.getCurrent();
+  if (receiver.incognito || receiver.type !== "normal")
+    return unavailable("请在普通浏览器窗口中接收网页。");
   const existing = new Map();
   if (job.policy !== "New") {
-    for (const tab of await api.tabs.query({windowType:"normal"})) {
+    let tabs;
+    try { tabs = await api.tabs.query({windowType:"normal"}); }
+    catch { return unavailable("查重失败，请检查目标账号的标签页权限。"); }
+    for (const tab of tabs) {
       const key = webUrl(tab.pendingUrl || tab.url);
       if (!tab.incognito && key && !existing.has(key)) existing.set(key, tab);
     }
@@ -64,10 +91,12 @@ async function receiveJob(job, api, ask) {
     if (known.has(key)) matches++;
     known.add(key);
   }
+  signal?.throwIfAborted();
   const reuse = job.policy === "Focus" ||
     (job.policy === "Ask" && matches > 0 && await ask(matches));
   let last;
   for (const [index, url] of job.urls.entries()) {
+    signal?.throwIfAborted();
     const key = keys[index];
     try {
       let hit = reuse && existing.get(key);
@@ -80,12 +109,14 @@ async function receiveJob(job, api, ask) {
         result.reused++;
         last = hit;
       } else {
-        last = await api.tabs.create({url, active:false});
+        signal?.throwIfAborted();
+        last = await api.tabs.create({url, windowId:receiver.id, active:false});
         existing.set(key, last);
         result.opened++;
       }
-    } catch { result.failed++; }
+    } catch { signal?.throwIfAborted(); result.failed++; }
   }
+  signal?.throwIfAborted();
   if (last) {
     try {
       await api.tabs.update(last.id, {active:true});
@@ -95,4 +126,4 @@ async function receiveJob(job, api, ask) {
   return result;
 }
 
-if (typeof module !== "undefined") module.exports = {webUrl, splitBounds, selectedLinks, receiveJob};
+if (typeof module !== "undefined") module.exports = {receiptMessage, webUrl, splitBounds, selectedLinks, receiveJob};

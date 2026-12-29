@@ -51,8 +51,8 @@ async function act(action, tab, link, batch) {
     reply = {error:"本机连接不可用，请在管理中心连接 A 和 B。",picker:action === "switch"};
   }
   if (reply.picker && !batch) await showPicker(url, tab?.id);
-  if (reply.error || reply.summary && (batch || !reply.ok))
-    await report(reply.error || reply.summary);
+  const message = receiptMessage(reply, batch);
+  if (message) await report(message);
   return reply;
 }
 

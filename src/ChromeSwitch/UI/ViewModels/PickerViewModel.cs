@@ -374,7 +374,7 @@ internal sealed class PickerViewModel : ViewModelBase
         if (_dual == null || !CanOpenBoth || split && !CanSplit || !BeginSubmit()) return;
         try
         {
-            if (await _dual.OpenAsync(Session.Url, layout: split ? Settings.Layout : null))
+            if ((await _dual.OpenAsync(Session.Url, layout: split ? Settings.Layout : null)).Any)
                 Complete(false);
         }
         finally

@@ -13,6 +13,7 @@ namespace ChromeSwitch.UI.Views;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private readonly DualController? _dual;
     private readonly AvatarImageLoader _avatarLoader = new();
     private readonly NativeIconExtractor _iconExtractor = new();
     private Point _dragStartPoint;
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
 
     internal MainWindow(MainViewModel viewModel, DualController? dual = null)
     {
+        _dual = dual;
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
         GlassLayer.Background = Styles.FrostedNoise.Brush;
@@ -80,6 +82,7 @@ public partial class MainWindow : Window
         if (sender is CheckBox checkBox)
         {
             await _viewModel.SaveStripTrackingAsync(checkBox.IsChecked == true);
+            if (_dual != null) _dual.StripTracking = _viewModel.StripTrackingParameters;
         }
     }
 

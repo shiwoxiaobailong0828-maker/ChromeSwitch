@@ -15,6 +15,8 @@ internal enum PickerInputKind
     CopyUrl,
     ToggleOther,
     OpenSearch,
+    OpenBoth,
+    Split,
 }
 
 internal sealed record PickerInputAction(
@@ -24,6 +26,35 @@ internal sealed record PickerInputAction(
 
 internal static class PickerInputController
 {
+    internal static PickerInputAction ResolveForPicker(Key key, ModifierKeys modifiers, string? pairKeys)
+    {
+        var control = modifiers.HasFlag(ModifierKeys.Control);
+        var shift = modifiers.HasFlag(ModifierKeys.Shift);
+        if (pairKeys == null || key == Key.F && modifiers == ModifierKeys.Control)
+            return Resolve(key, control, shift);
+        var ch = key switch
+        {
+            >= Key.A and <= Key.Z => (char)('A' + (key - Key.A)),
+            Key.D1 or Key.NumPad1 => '1',
+            Key.D2 or Key.NumPad2 => '2',
+            _ => '\0'
+        };
+        if (ch == '\0') return Resolve(key, control, shift);
+        var index = pairKeys.IndexOf(ch);
+        if (modifiers is not (ModifierKeys.None or ModifierKeys.Control) || control && index is not (0 or 1))
+            return new(PickerInputKind.None);
+        return index switch
+        {
+            0 or 1 => new(PickerInputKind.Number, index + 1, control),
+            2 => new(PickerInputKind.OpenBoth),
+            3 => new(PickerInputKind.Split),
+            4 => new(PickerInputKind.CopyUrl),
+            5 => new(PickerInputKind.OpenIncognito),
+            6 => new(PickerInputKind.ToggleRemember),
+            _ => new(PickerInputKind.None)
+        };
+    }
+
     internal static PickerInputAction Resolve(Key key, bool controlPressed, bool shiftPressed)
     {
         var number = NumberFromKey(key);

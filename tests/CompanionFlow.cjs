@@ -110,15 +110,18 @@ async function transfer() {
   execFileSync("pwsh",["-NoProfile","-File","tests/ConnectProfiles.ps1",exe],{stdio:"inherit",timeout:65000});
   const profile='chrome.storage.local.get("profile").then(r=>r.profile)';
   assert.equal(await a(profile),"Default");
+  const tabs=ctx=>ctx('chrome.tabs.query({windowType:"normal"}).then(ts=>ts.map(t=>t.pendingUrl||t.url))');
+  const url="https://one.example/a?q=1#hash", other="https://two.example/b";
+  await a('chrome.tabs.create({url:"'+url+'"})');
+  const source=await until(()=>a('chrome.tabs.query({active:true}).then(ts=>ts.find(t=>t.url==="'+url+'"))'),"source navigation");
+  const switchTab=(ctx,link)=>ctx('act("switch",{url:"'+link+'"})');
+  assert.equal((await a('act("switch",'+JSON.stringify(source)+')')).ok,true);
+  // Binding closes the only B tab on first launch, which may unload that
+  // profile entirely. The first real switch has to wake it up again.
   const workers=await until(async()=>{const list=await workerTargets();return list.length===2 && list;},"B worker");
   const [one,two]=await Promise.all(workers.map(attach));
   const b=(await one(profile))==="Profile 1"?one:two;
   assert.equal(await b(profile),"Profile 1");
-  const tabs=ctx=>ctx('chrome.tabs.query({windowType:"normal"}).then(ts=>ts.map(t=>t.pendingUrl||t.url))');
-  const url="https://one.example/a?q=1#hash", other="https://two.example/b";
-  const source=await a('chrome.tabs.create({url:"'+url+'"})');
-  const switchTab=(ctx,link)=>ctx('act("switch",{url:"'+link+'"})');
-  assert.equal((await a('act("switch",'+JSON.stringify(source)+',"'+url+'")')).ok,true);
   assert.equal((await tabs(b)).filter(t=>t===url).length,1);
   assert.ok((await tabs(a)).includes(url));
   const batch=await a('act("batch",null,null,'+JSON.stringify({urls:[url,other],skipped:1})+')');

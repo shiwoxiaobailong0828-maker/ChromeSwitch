@@ -1,8 +1,10 @@
 const ticket = location.hash.slice(1);
 const label = document.getElementById("status");
 let finished = false;
+const delivery = new AbortController();
 const port = chrome.runtime.connectNative(HOST);
-const ask = count => new Promise(resolve => {
+const ask = count => new Promise((resolve,reject) => {
+  delivery.signal.addEventListener("abort", () => reject(delivery.signal.reason), {once:true});
   label.textContent = "有 " + count + " 个重复网址，如何处理？";
   document.getElementById("choices").hidden = false;
   document.getElementById("reuse").onclick = () => resolve(true);
@@ -14,16 +16,24 @@ port.onMessage.addListener(async message => {
     window.close();
     return;
   }
-  if (message.error) { label.textContent = message.error; return; }
-  try {
-    port.postMessage(await receiveJob(message, chrome, ask));
-  } catch {
-    port.postMessage({error:"目标账号无法打开网页，请检查扩展权限。", failed:1});
+  if (message.error) {
+    delivery.abort();
+    document.getElementById("choices").hidden = true;
+    label.textContent = message.error;
+    return;
   }
+  let result;
+  try {
+    result = await receiveJob(message, chrome, ask, delivery.signal);
+  } catch {
+    result = {error:"未确认操作结果，请先检查目标窗口。", failed:message.urls.length};
+  }
+  if (!delivery.signal.aborted) port.postMessage(result);
 });
 port.onDisconnect.addListener(() => {
   void chrome.runtime.lastError;
-  if (!finished) {
+  if (!finished && !delivery.signal.aborted) {
+    delivery.abort();
     document.getElementById("choices").hidden = true;
     label.textContent = "连接已过期。请关闭此页，从 ChromeSwitch 管理中心重新连接账号。";
   }

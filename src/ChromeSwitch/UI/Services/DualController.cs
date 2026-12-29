@@ -20,12 +20,12 @@ internal sealed class DualController(
 {
     private readonly UrlValidator _validator = new(new HostNameNormalizer());
     internal DualSettings Settings { get; private set; } = new();
-    private bool _strip;
+    internal bool StripTracking { get; set; }
 
     internal void Apply(AppConfig config)
     {
         Settings = config.Dual;
-        _strip = config.StripTrackingParameters;
+        StripTracking = config.StripTrackingParameters;
     }
 
     internal async Task<string?> SaveAsync(DualSettings settings)
@@ -82,19 +82,19 @@ internal sealed class DualController(
     }
 
     private async Task<Receipt> SendAsync(ResolvedLaunchTarget target, ValidatedUrl[] urls,
-        SplitLayout? layout, bool allowFallback)
+        SplitLayout? layout, bool allowFallback, bool requireReceipt = false)
     {
         var slot = Settings.Slot(target.Target.Id);
         var policy = Settings.Duplicates;
-        if (layout != null || policy != DuplicatePolicy.New || urls.Length > 1)
+        if (requireReceipt || layout != null || policy != DuplicatePolicy.New || urls.Length > 1)
         {
             var job = new Delivery(target.Target.Id, urls.Select(x => x.OriginalText).ToArray(),
                 policy.ToString(), layout?.ToString(), slot);
             var receipt = Registered
                 ? await NativeBridge.DeliverAsync(job, ticket => launcher.OpenHandoff(target, ticket))
-                : new Receipt(Error: "尚未连接浏览器扩展。", Unavailable: true);
+                : new Receipt(Error: "尚未连接浏览器扩展。", Failed: urls.Length, Unavailable: true);
             if (!receipt.Unavailable || !allowFallback) return receipt;
-            var action = layout != null ? "无法分屏" : "无法查重";
+            var action = layout != null ? "无法分屏" : policy == DuplicatePolicy.New ? "无法确认接收" : "无法查重";
             if (MessageBox.Show($"{receipt.Error}\n{action}，要用账号 {(slot == 0 ? "A" : "B")} 普通打开吗？",
                 "ChromeSwitch", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return receipt;
@@ -104,46 +104,60 @@ internal sealed class DualController(
             new Receipt(Error: launched.Error!.UserMessage, Failed: 1);
     }
 
-    private async Task<Receipt> SendSlotAsync(int slot, ValidatedUrl[] urls, SplitLayout? layout, bool fallback)
+    private async Task<Receipt> SendSlotAsync(int slot, ValidatedUrl[] urls, SplitLayout? layout, bool fallback, bool requireReceipt)
     {
         var id = slot == 0 ? Settings.A : Settings.B;
         if (id == null || await ResolveAsync(id) is not { } target)
-            return new Receipt(Error: "账号已失效，请重新配对。", Unavailable: true);
-        return await SendAsync(target, urls, layout, fallback);
+            return new Receipt(Error: "账号已失效，请重新配对。", Failed: urls.Length, Unavailable: true);
+        return await SendAsync(target, urls, layout, fallback, requireReceipt);
     }
 
-    // -1 opens both. Resolve each side independently and only retry a known failure.
-    internal async Task<bool> OpenAsync(ValidatedUrl url, int slot = -1, SplitLayout? layout = null,
-        bool confirmRedirect = false)
+    internal sealed record OpenOutcome(bool Any, string? Error);
+
+    internal async Task<OpenOutcome> OpenAsync(ValidatedUrl url, int slot = -1, SplitLayout? layout = null,
+        bool confirmRedirect = false, bool requireReceipt = false)
     {
         if (confirmRedirect)
         {
-            if (ConfirmRedirect(url) is not { } accepted) return false;
+            if (ConfirmRedirect(url) is not { } accepted) return new(false, "已取消操作。");
             url = accepted;
         }
         if (!Settings.Paired || (slot < 0 && !Settings.AllowBoth) || (layout != null && !Settings.AllowSplit))
-            return false;
-        url = UrlSanitizer.ApplyIfNeeded(url, _strip);
+            return new(false, "请先配对并启用相应功能。");
+        url = UrlSanitizer.ApplyIfNeeded(url, StripTracking);
+        return await OpenSidesAsync(slot, side => SendSlotAsync(side, [url], layout, true, requireReceipt),
+            (reason, retry) =>
+            {
+                if (retry)
+                    return MessageBox.Show(reason, "ChromeSwitch", MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+                MessageBox.Show(reason, "ChromeSwitch");
+                return false;
+            });
+    }
+
+    // Close the picker after a partial launch, but never report both sides as successful.
+    internal static async Task<OpenOutcome> OpenSidesAsync(int slot, Func<int, Task<Receipt>> send,
+        Func<string, bool, bool> prompt)
+    {
         var any = false;
+        var errors = new List<string>();
         foreach (var side in slot == -1 ? new[] { 0, 1 } : new[] { slot })
         {
             while (true)
             {
-                var r = await SendSlotAsync(side, [url], layout, true);
-                if (r.Ok) { any = true; break; }
+                var r = await send(side);
+                any |= r.Opened > 0 || r.Reused > 0;
+                if (r.Ok) break;
                 var label = side == 0 ? "A" : "B";
                 var reason = $"账号 {label} · {r.Error ?? r.Summary}";
-                if (!r.Unavailable && r.Failed == 0)
-                {
-                    MessageBox.Show(reason, "ChromeSwitch");
-                    break;
-                }
-                if (MessageBox.Show(reason + $"\n仅重试账号 {label} 吗？", "ChromeSwitch",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-                    break;
+                var retry = r.Opened == 0 && r.Reused == 0 && (r.Unavailable || r.Failed > 0);
+                if (prompt(retry ? reason + $"\n仅重试账号 {label} 吗？" : reason, retry) && retry) continue;
+                errors.Add(reason);
+                break;
             }
         }
-        return any;
+        return new(any, errors.Count > 0 ? string.Join("\n", errors) : null);
     }
 
     internal async Task<object> HandleAsync(Request request)
@@ -156,25 +170,32 @@ internal sealed class DualController(
             request.Urls.Sum(s => (long)(s?.Length ?? 0)) > 140000 ||
             request.Action != "batch" && request.Urls.Length != 1)
             return new { error = "请每批选择 1–100 个网页，并缩短过长的链接。" };
+        var enabled = request.Action switch
+        {
+            "both" => Settings.AllowBoth,
+            "split" => Settings.AllowBoth && Settings.AllowSplit,
+            "switch" => Settings.AllowSwitch,
+            "batch" => Settings.AllowBatch,
+            _ => false
+        };
+        if (!enabled) return new { error = "此功能未启用，请检查双账号设置。" };
         var urls = new List<ValidatedUrl>();
         foreach (var text in request.Urls)
         {
             if (_validator.Validate(text).Value is not { } input) return new { error = "仅支持 HTTP 和 HTTPS 网页。" };
             if (ConfirmRedirect(input) is not { } url) return new { error = "已取消操作。" };
-            urls.Add(UrlSanitizer.ApplyIfNeeded(url, _strip));
+            urls.Add(UrlSanitizer.ApplyIfNeeded(url, StripTracking));
         }
-        if (request.Action is "both" or "split" && Settings.AllowBoth)
+        if (request.Action is "both" or "split")
         {
-            var ok = await OpenAsync(urls[0], layout: request.Action == "split" ? Settings.Layout : null);
-            return new { ok };
+            var result = await OpenAsync(urls[0], layout: request.Action == "split" ? Settings.Layout : null,
+                requireReceipt: true);
+            return new { ok = result.Any && result.Error == null, error = result.Error };
         }
-        if (request.Action == "switch" && Settings.AllowSwitch || request.Action == "batch" && Settings.AllowBatch)
-        {
-            var r = await SendSlotAsync(1 - slot, urls.ToArray(), null, false);
-            return new { ok = r.Ok, error = r.Error, picker = r.Unavailable && request.Action == "switch",
-                summary = (r with { Skipped = r.Skipped + Math.Max(0, request.Skipped) }).Summary };
-        }
-        return new { error = "此功能未启用，请检查双账号设置。" };
+        var r = await SendSlotAsync(1 - slot, urls.ToArray(), null, false, true);
+        var summary = (r with { Skipped = Math.Max(0, request.Skipped) }).Summary;
+        return new { ok = r.Ok, error = r.Error, picker = r.Unavailable && request.Action == "switch",
+            summary = r.Error != null && r.Failed + r.Opened + r.Reused == 0 ? null : summary };
     }
 
     internal async Task RunNativeAsync()

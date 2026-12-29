@@ -55,4 +55,26 @@ public sealed class PickerInputControllerTests
             PickerInputKind.None,
             PickerInputController.Resolve(Key.A, false, false).Kind);
     }
+
+    [Theory]
+    [InlineData(Key.Q, ModifierKeys.None, "Number", 1, false)]
+    [InlineData(Key.W, ModifierKeys.Control, "Number", 2, true)]
+    [InlineData(Key.D1, ModifierKeys.None, "None", 0, false)]
+    [InlineData(Key.NumPad2, ModifierKeys.Shift, "None", 0, false)]
+    [InlineData(Key.B, ModifierKeys.None, "OpenBoth", 0, false)]
+    [InlineData(Key.S, ModifierKeys.None, "Split", 0, false)]
+    [InlineData(Key.X, ModifierKeys.None, "CopyUrl", 0, false)]
+    [InlineData(Key.C, ModifierKeys.None, "None", 0, false)]
+    [InlineData(Key.F, ModifierKeys.Control, "OpenSearch", 0, false)]
+    [InlineData(Key.NumPad3, ModifierKeys.Control, "Number", 3, true)]
+    public void CustomBindingsReplaceOriginalKeysAndPreserveSearch(Key key, ModifierKeys modifiers,
+        string kind, int number, bool incognito)
+    {
+        var result = PickerInputController.ResolveForPicker(key, modifiers, "QWBSXIR");
+        Assert.Equal(kind, result.Kind.ToString());
+        Assert.Equal(number, result.Number);
+        Assert.Equal(incognito, result.Incognito);
+        Assert.Equal(PickerInputKind.OpenSearch,
+            PickerInputController.ResolveForPicker(Key.F, ModifierKeys.Control, "FWBSXIR").Kind);
+    }
 }

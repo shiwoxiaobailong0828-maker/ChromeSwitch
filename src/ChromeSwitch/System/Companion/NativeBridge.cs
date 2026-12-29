@@ -11,9 +11,16 @@ internal sealed record Request(string Action, string? Profile = null, string[]? 
     string? Ticket = null, int Skipped = 0);
 internal sealed record Delivery(string Profile, string[] Urls, string Policy, string? Layout, int Slot, bool Bind = false);
 internal sealed record Receipt(int Opened = 0, int Reused = 0, int Failed = 0, int Skipped = 0,
-    string? Error = null, bool Unavailable = false, int ProcessId = 0)
+    string? Error = null, bool Unavailable = false, int ProcessId = 0, bool Bound = false)
 {
-    internal bool Ok => Failed == 0 && Error == null;
+    internal bool Ok => Failed == 0 && Error == null && !Unavailable;
+    internal bool Confirms(Delivery job)
+    {
+        if (Opened < 0 || Reused < 0 || Failed < 0 || Skipped != 0 ||
+            (long)Opened + Reused + Failed != job.Urls.Length) return false;
+        if (Unavailable && (Opened != 0 || Reused != 0 || string.IsNullOrWhiteSpace(Error))) return false;
+        return job.Bind ? Bound == Ok : !Bound;
+    }
     internal string Summary => $"新开 {Opened} · 已存在 {Reused} · 跳过 {Skipped} · 失败 {Failed}";
 }
 
@@ -95,7 +102,10 @@ internal static class NativeBridge
             await WriteAsync(server, job, timeout.Token).ConfigureAwait(false);
             var receipt = await ReadAsync<Receipt>(server, timeout.Token).ConfigureAwait(false);
             await WriteAsync(server, true, timeout.Token).ConfigureAwait(false);
-            return receipt with { ProcessId = pid, Unavailable = false };
+            // A missing/partial receipt does not prove that opening failed. Never
+            // retry a request whose side effects are unknown.
+            if (!receipt.Confirms(job)) throw new InvalidDataException();
+            return receipt with { ProcessId = pid };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException or
             OperationCanceledException or InvalidOperationException or JsonException or InvalidDataException or

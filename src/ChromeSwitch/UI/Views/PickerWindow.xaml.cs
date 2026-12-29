@@ -153,19 +153,16 @@ public partial class PickerWindow : Window
 
         var modifiers = Keyboard.Modifiers;
         StopGestures();
-        if (await TryHandlePairKey(e.Key, modifiers))
-        {
-            e.Handled = true;
-            return;
-        }
-        var action = PickerInputController.Resolve(
-            e.Key,
-            modifiers.HasFlag(ModifierKeys.Control),
-            modifiers.HasFlag(ModifierKeys.Shift));
+        var action = PickerInputController.ResolveForPicker(e.Key, modifiers,
+            _viewModel.Paired ? _viewModel.Settings.Keys : null);
+        if (action.Kind == PickerInputKind.None) return;
+        e.Handled = true;
         switch (action.Kind)
         {
-            case PickerInputKind.None:
-                return;
+            case PickerInputKind.OpenBoth:
+            case PickerInputKind.Split:
+                await _viewModel.OpenBothAsync(action.Kind == PickerInputKind.Split);
+                break;
             case PickerInputKind.Number:
                 await _viewModel.SelectNumberWithPrivateAsync(action.Number, action.Incognito);
                 break;
@@ -226,8 +223,6 @@ public partial class PickerWindow : Window
                 OpenSearchAndFocus();
                 break;
         }
-
-        e.Handled = true;
     }
 
     private DispatcherTimer? _gestureTimer;
@@ -290,34 +285,6 @@ public partial class PickerWindow : Window
     private async void Both_Click(object sender, RoutedEventArgs e) => await _viewModel.OpenBothAsync(false);
 
     private async void Split_Click(object sender, RoutedEventArgs e) => await _viewModel.OpenBothAsync(true);
-
-    private async Task<bool> TryHandlePairKey(Key key, ModifierKeys modifiers)
-    {
-        if (!_viewModel.Paired || modifiers is not (ModifierKeys.None or ModifierKeys.Control)) return false;
-        var ch = key switch
-        {
-            >= Key.A and <= Key.Z => (char)('A' + (key - Key.A)),
-            Key.D1 or Key.NumPad1 => '1',
-            Key.D2 or Key.NumPad2 => '2',
-            _ => '\0'
-        };
-        if (ch == '\0') return false;
-        var index = _viewModel.Settings.Keys.IndexOf(ch);
-        if (modifiers == ModifierKeys.Control && index is not (0 or 1))
-            return ch is '1' or '2';
-        switch (index)
-        {
-            case 0: case 1:
-                await _viewModel.SelectNumberWithPrivateAsync(index + 1, modifiers == ModifierKeys.Control);
-                break;
-            case 2: case 3: await _viewModel.OpenBothAsync(index == 3); break;
-            case 4: await _viewModel.CopyAsync(); break;
-            case 5: await _viewModel.OpenPrivateAsync(); break;
-            case 6: _viewModel.ToggleRememberHost(); break;
-            default: return ch is '1' or '2' or 'I' or 'R' or 'C';
-        }
-        return true;
-    }
 
     private void Search_Click(object sender, RoutedEventArgs e) => OpenSearchAndFocus();
 

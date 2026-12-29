@@ -24,13 +24,27 @@ jobs:
 
       - name: Run full test suite (including WPF STA and architecture checks)
         shell: pwsh
-        run: dotnet test ChromeSwitch.sln --configuration Release --verbosity normal
+        run: |
+          dotnet test ChromeSwitch.sln --configuration Release --verbosity normal --results-directory TestResults --logger "trx;LogFileName=windows.trx"
+          if ($LASTEXITCODE) { throw 'Windows tests failed' }
+          [xml]$trx = Get-Content -Raw TestResults/windows.trx
+          $counts = $trx.TestRun.ResultSummary.Counters
+          if ([int]$counts.total -lt 1 -or $counts.total -ne $counts.passed) { throw 'Missing, skipped or incomplete Windows tests' }
+          Write-Host "Windows verified: $($counts.passed) passed, $($counts.failed) failed, $($counts.notExecuted) not executed"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
 
       - name: Check extension and package Windows executable
         shell: pwsh
         run: |
-          node tests/companion.test.cjs
-          if ($LASTEXITCODE) { throw 'Extension tests failed' }
+          $tap = node --test --test-reporter=tap tests/companion.test.cjs
+          $code = $LASTEXITCODE
+          $tap | Write-Output
+          if ($code -or !($tap -match '^# pass [1-9]') -or ($tap -match '^# (skipped|cancelled|todo|fail) [1-9]')) {
+            throw 'Missing, skipped or incomplete extension tests'
+          }
           ./build.ps1
 
       - name: Smoke-test packaged EXE with Chrome for Testing in two isolated profiles

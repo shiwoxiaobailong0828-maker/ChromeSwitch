@@ -12,6 +12,7 @@ function browser() {
   const entries = new Map();
   const api = {
     calls, entries,
+    permissions:{async contains(){return true;}},
     storage: {local:{
       async set({profile}) { api.profile = profile; },
       async get() { return {profile:api.profile}; }
@@ -27,6 +28,7 @@ function browser() {
       async update(id){calls.push(["activate",id]);}
     },
     windows:{
+      async getCurrent(){return {id:1,incognito:false,type:"normal"};},
       async create(options){calls.push(["window",options]);return {id:99};},
       async update(id,options){calls.push(["update",id,options]);}
     },
@@ -92,4 +94,73 @@ test("Split never moves unrelated windows, work areas tile without gaps", async 
   await receiveJob({...job,urls:[A],layout:"Displays"},api);
   assert.equal(api.calls.length,2);
   assert.deepEqual(api.calls[1],["update",99,second.workArea]);
+});
+
+test("Two simultaneous Focus deliveries do not both create the same page", async () => {
+  const api=browser(); await pair(api);
+  const single={...job,urls:[A]};
+  const receipts=await Promise.all([receiveJob(single,api),receiveJob(single,api)]);
+  assert.equal(api.entries.size,1);
+  assert.deepEqual(receipts.map(r=>r.opened+r.reused),[1,1]);
+  assert.equal(receipts.reduce((n,r)=>n+r.reused,0),1);
+});
+
+test("Revoked tabs access and missing split access allow a safe fallback before any side effects", async () => {
+  const api=browser(); await pair(api);
+  api.permissions={contains:async()=>false};
+  const result=await receiveJob(job,api);
+  assert.equal(result.failed,2);
+  assert.equal(result.unavailable,true);
+  assert.match(result.error,/权限/);
+  assert.deepEqual(api.calls,[]);
+  api.permissions.contains=async()=>true;
+  delete api.system;
+  const split=await receiveJob({...job,urls:[A],layout:"Half"},api);
+  assert.equal(split.unavailable,true);
+  assert.equal(split.failed,1);
+  assert.deepEqual(api.calls,[]);
+});
+
+test("Disconnect while asking cancels the remainder without opening or focusing tabs",async()=>{
+  const api=browser(); await pair(api);
+  await receiveJob({...job,urls:[A]},api);
+  api.calls.length=0;
+  const controller=new AbortController();
+  await assert.rejects(receiveJob({...job,policy:"Ask"},api,async()=>{
+    controller.abort();return false;
+  },controller.signal),{name:"AbortError"});
+  assert.deepEqual(api.calls,[]);
+});
+
+test("A rejected split creation is distinguishable from failure to move an opened window",async()=>{
+  const api=browser(); await pair(api);
+  const split={...job,layout:"Wide",urls:[A]};
+  api.windows.update=async()=>{throw Error("window was closed");};
+  const partial=await receiveJob(split,api);
+  assert.equal(partial.opened,1);
+  assert.ok(partial.error);
+  assert.ok(!partial.unavailable);
+  api.windows.create=async()=>{throw Error("display removed");};
+  const failed=await receiveJob(split,api);
+  assert.equal(failed.failed,1);
+  assert.equal(failed.unavailable,true);
+  assert.ok(!failed.opened);
+});
+
+test("New tabs stay in the receiving window even if foreground changes mid-batch",async()=>{
+  const api=browser(); await pair(api);
+  api.windows.getCurrent=async()=>({id:87,incognito:false,type:"normal"});
+  const options=[];
+  const create=api.tabs.create;
+  api.tabs.create=opts=>{options.push(opts);return create(opts);};
+  const result=await receiveJob(job,api);
+  assert.equal(result.opened,2);
+  assert.deepEqual(options.map(x=>x.windowId),[87,87]);
+});
+
+test("No silent success for a missing receipt and no lost batch counts",()=>{
+  const {receiptMessage}=require("../extensions/chromeswitch-companion/common.js");
+  assert.match(receiptMessage({},false),/未确认/);
+  assert.equal(receiptMessage({error:"权限",summary:"失败 2"},true),"权限\n失败 2");
+  assert.equal(receiptMessage({ok:true,summary:"新开 1"},false),null);
 });
