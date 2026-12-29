@@ -789,7 +789,7 @@ internal sealed class MainViewModel : ViewModelBase
         }
     }
 
-    internal async Task PreviewAsync()
+    internal async Task PreviewAsync(Func<ValidatedUrl, ValidatedUrl?>? confirmRedirect = null)
     {
         if (_previewOpen)
         {
@@ -807,8 +807,10 @@ internal sealed class MainViewModel : ViewModelBase
         _previewOpen = true;
         try
         {
+            var target = confirmRedirect == null ? validated.Value : confirmRedirect(validated.Value!);
+            if (target == null) return;
             var plan = await _startupCoordinator.CreatePlanAsync(
-                StartupInput.Url(validated.Value!.OriginalText, StartupSource.ManagementPreview),
+                StartupInput.Url(target.OriginalText, StartupSource.ManagementPreview),
                 shiftPressed: false,
                 CancellationToken.None).ConfigureAwait(true);
             if (plan.Kind != StartupPlanKind.ShowPicker)

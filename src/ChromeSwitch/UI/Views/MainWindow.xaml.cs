@@ -303,7 +303,7 @@ public partial class MainWindow : Window
 
     private async void Preview_Click(object sender, RoutedEventArgs e)
     {
-        await _viewModel.PreviewAsync();
+        await _viewModel.PreviewAsync(_dual == null ? null : _dual.ConfirmRedirect);
         await LoadCatalogImagesAsync();
     }
 

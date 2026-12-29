@@ -68,7 +68,15 @@ function delivery(job) {
         client.end(frame(true));
         server.close();
         console.log("Browser receipt",reply);
-        resolve(reply);
+        try {
+          assert.equal(reply.error,null);
+          assert.equal(reply.unavailable,false);
+          assert.equal(reply.bound,Boolean(job.bind));
+          assert.equal(reply.failed,0);
+          assert.equal(reply.skipped,0);
+          assert.equal(reply.opened + reply.reused,job.urls.length);
+          resolve(reply);
+        } catch (error) { reject(error); }
       });
       client.write(frame(job));
     });

@@ -39,7 +39,7 @@ jobs:
       - name: Check extension and package Windows executable
         shell: pwsh
         run: |
-          $tap = node --test --test-reporter=tap tests/companion.test.cjs
+          $tap = node --test-reporter=tap tests/companion.test.cjs
           $code = $LASTEXITCODE
           $tap | Write-Output
           if ($code -or !($tap -match '^# pass [1-9]') -or ($tap -match '^# (skipped|cancelled|todo|fail) [1-9]')) {

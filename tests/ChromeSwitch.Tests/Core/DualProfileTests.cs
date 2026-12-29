@@ -30,6 +30,55 @@ public sealed class DualProfileTests
         Assert.Equal(expected, RedirectLink.Extract(Url(raw))?.OriginalText);
 
     [Fact]
+    public async Task PreviewRoutesOnlyTheConfirmedLinkAndHonorsCancellation()
+    {
+        var context = new MainTestContext();
+        context.ViewModel.TestUrl = "https://link.zhihu.com/?target=https%3A%2F%2Fexample.org%2F";
+        await context.ViewModel.PreviewAsync(_ => null);
+        Assert.Empty(context.Startup.Calls);
+        await context.ViewModel.PreviewAsync(RedirectLink.Extract);
+        Assert.Equal("https://example.org/", Assert.Single(context.Startup.Calls).Input.RawUrl);
+        await context.ViewModel.PreviewAsync(url => url);
+        Assert.Equal(context.ViewModel.TestUrl, context.Startup.Calls.Last().Input.RawUrl);
+        Assert.Equal(StartupSource.ManagementPreview, context.Startup.Calls.Last().Input.Source);
+    }
+
+    [Fact]
+    public async Task UpgradeFromLegacyConfigPersistsOrderedFavoritesWithoutModifyingRules()
+    {
+        using var directory = new DualTestDirectory();
+        var file = Path.Combine(directory.FullName, "config.json");
+        var rules = Path.Combine(directory.FullName, "rules.json");
+        const string originalRules = """{"schemaVersion":1,"rules":[]}""";
+        await File.WriteAllTextAsync(rules, originalRules);
+        await File.WriteAllTextAsync(file, """
+            {"schemaVersion":1,"theme":"dark","stripTrackingParameters":true,
+             "chromeProfiles":{"order":["Profile 2","Default"],"hidden":["Profile 1"]}}
+            """);
+        JsonConfigRepository Restart() => new(file, new HostNameNormalizer());
+        var legacy = await Restart().LoadAsync(default);
+        Assert.Null(legacy.FatalError);
+        Assert.False(legacy.Config.Dual.Paired);
+        Assert.Empty(legacy.Config.Dual.Favorites);
+        var first = new Favorite("搜索","https://search.example/");
+        var second = new Favorite("邮箱","https://mail.example/");
+        var settings = Pair with { Favorites=[first,second], Keys="QWBDCIR" };
+        Assert.True((await Restart().SaveDualAsync(settings)).IsSuccess);
+        var edited = settings with { Favorites=[second,first with {Name="常用搜索"}] };
+        Assert.True((await Restart().SaveDualAsync(edited)).IsSuccess);
+        var saved = (await Restart().LoadAsync(default)).Config;
+        Assert.Equal(edited.Favorites,saved.Dual.Favorites);
+        Assert.Equal("QWBDCIR",saved.Dual.Keys);
+        Assert.Equal("dark",saved.Theme);
+        Assert.True(saved.StripTrackingParameters);
+        Assert.Equal(new[] {"Profile 2","Default"},saved.ChromeProfiles.Order);
+        Assert.Equal("Profile 1",Assert.Single(saved.ChromeProfiles.Hidden));
+        Assert.True((await Restart().SaveDualAsync(edited with {Favorites=[second]})).IsSuccess);
+        Assert.Equal(second, Assert.Single((await Restart().LoadAsync(default)).Config.Dual.Favorites));
+        Assert.Equal(originalRules,await File.ReadAllTextAsync(rules));
+    }
+
+    [Fact]
     public void SettingsRejectAmbiguityAndInvalidFavorites()
     {
         Assert.Null(Pair.Validate());
