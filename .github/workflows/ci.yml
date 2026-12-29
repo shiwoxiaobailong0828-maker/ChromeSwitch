@@ -25,3 +25,35 @@ jobs:
       - name: Run full test suite (including WPF STA and architecture checks)
         shell: pwsh
         run: dotnet test ChromeSwitch.sln --configuration Release --verbosity normal
+
+      - name: Check extension and package Windows executable
+        shell: pwsh
+        run: |
+          node tests/companion.test.cjs
+          if ($LASTEXITCODE) { throw 'Extension tests failed' }
+          ./build.ps1
+
+      - name: Smoke-test packaged EXE with Chrome for Testing in two isolated profiles
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $data = Invoke-RestMethod 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json'
+          $browser = $data.channels.Stable.downloads.chrome | Where-Object { $_.platform -eq 'win64' }
+          if ($browser.url -notlike 'https://storage.googleapis.com/chrome-for-testing-public/*/win64/chrome-win64.zip') { throw 'Unexpected Chrome download URL' }
+          $zip = Join-Path $env:RUNNER_TEMP 'chrome-test.zip'
+          Invoke-WebRequest -Uri $browser.url -OutFile $zip -MaximumRetryCount 3
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          node tests/CompanionSmoke.cjs "$env:RUNNER_TEMP\chrome-win64\chrome.exe"
+
+      - name: Collect portable app and companion
+        shell: pwsh
+        run: |
+          New-Item -Type Directory artifacts/bundle
+          Copy-Item artifacts/publish/win-x64/ChromeSwitch.exe,README.md -Destination artifacts/bundle/
+          Copy-Item -Recurse extensions/chromeswitch-companion artifacts/bundle/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChromeSwitch-win-x64
+          path: artifacts/bundle/
+          if-no-files-found: error
