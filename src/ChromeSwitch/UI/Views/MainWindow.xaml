@@ -113,7 +113,9 @@
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <WrapPanel>
-            <TextBlock Text="ChromeSwitch" FontSize="26" FontWeight="SemiBold" />
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="36">
+              <TextBlock Text="ChromeSwitch" FontSize="26" FontWeight="SemiBold" />
+            </Viewbox>
             <TextBlock x:Name="VersionLabel" FontSize="12.5" VerticalAlignment="Center" Margin="10,5,0,0"
                        Foreground="{DynamicResource TextSecondaryBrush}" />
           </WrapPanel>
@@ -132,8 +134,8 @@
                 VerticalAlignment="Center"
                 Padding="14,8"
                 ToolTip="点击切换并保存深色 / 浅色 / 跟随系统外观">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Path Data="{StaticResource IconTheme}"
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Path Data="{StaticResource IconTheme}"
                   Stroke="{DynamicResource AccentTextBrush}"
                   StrokeThickness="1.4"
                   Width="14"
@@ -141,8 +143,8 @@
                   Stretch="Uniform"
                   VerticalAlignment="Center"
                   Margin="0,0,7,0" />
-            <TextBlock x:Name="ThemeButtonText" Text="外观：跟随系统" FontSize="13" VerticalAlignment="Center" />
-          </StackPanel>
+              <TextBlock x:Name="ThemeButtonText" Text="外观：跟随系统" FontSize="13" VerticalAlignment="Center" />
+            </StackPanel>
           </Button>
         </StackPanel>
       </Grid>

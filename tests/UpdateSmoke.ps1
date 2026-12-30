@@ -62,11 +62,21 @@ try {
     $window = Get-AppWindow $old
     Wait-ForResult { Find-Element $window 'CheckUpdate' } 'check button' | Out-Null
     if (Test-Path "$bin/requests.txt") { throw 'Unexpected startup request' }
-    foreach ($mode in 'current','cancel','corrupt','upgrade') {
+    foreach ($mode in 'current','draft','cancel','corrupt','upgrade') {
+        if ($mode -eq 'draft') {
+            $inputField = (Find-Element $window 'SiteName').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+            $inputField.SetValue('未保存的网站')
+        }
         Set-Content "$bin/mode.txt" $mode
         Press-Update
         switch ($mode) {
             current { Wait-ForStatus '暂无更新' }
+            draft {
+                Wait-ForStatus '请先保存'
+                if ($inputField.Current.Value -ne '未保存的网站') { throw 'Draft lost' }
+                $inputField.SetValue('')
+                if (@(Get-Content "$bin/requests.txt").Count -ne 2) { throw 'Unexpected download before saving edits' }
+            }
             cancel  { Wait-ForStatus '正在下载'; Press-Update; Wait-ForStatus '已取消更新' }
             corrupt { Wait-ForStatus 'SHA-256 校验失败' }
             upgrade {
@@ -84,7 +94,7 @@ try {
         if (((Get-FileHash "$bin/config.json","$bin/rules.json").Hash -join ',') -ne $settings) { throw "Settings changed in $mode" }
         Wait-ForResult { !(Get-ChildItem "$bin/ChromeSwitch.exe.*") } 'temporary file cleanup' | Out-Null
     }
-    Write-Host 'Manual update passed: idle startup, current version, cancel, corrupt download, live EXE swap, restart and settings preservation.'
+    Write-Host 'Manual update passed: idle startup, current version, unsaved edits, cancel, corrupt download, live EXE swap, restart and settings preservation.'
 } finally {
     if ($old -and !$old.HasExited) { $old.Kill() }
     if ($new -and !$new.HasExited) { $null = $new.CloseMainWindow(); if (!$new.WaitForExit(5000)) { $new.Kill() } }

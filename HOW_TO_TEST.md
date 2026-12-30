@@ -4,6 +4,13 @@
 
 本手册把测试分为“无需显示窗口的自动化”“本机安全冒烟”“本机人工交互验收”和“独立环境验收”。自动测试、静态发布或非法输入错误窗口均不能替代真实选号、Shell、默认应用、DPI、完整离线和性能验收。
 
+### v1.4.1 手动更新回归检查
+
+1. 打开程序，等待并测试选号、复制和预览。未点击「检查更新」时不得发出更新请求。
+2. 点击一次，验证无更高正式版时不触发下载。下载可取消，校验失败必须保留旧版。草稿、预发布、其他仓库地址、畸形版本和非 GitHub 跳转均应拒绝。
+3. Windows CI 的 `tests/UpdateSmoke.ps1` 用同一份源码生成临时旧版，在测试副本中替换 HTTP 响应，模拟正式发布。通过 Windows UI 自动化点击按钮，升级目标是未经改动的本次发布 EXE。核对实际重启、文件摘要、原配置与规则、临时文件清理。测试不会创建 GitHub Release。
+4. 确认仅管理中心有此按钮。外部协议、原生消息、启动参数、任务栏和命令行不得触发更新。升级前有未保存编辑时先提示保存或放弃，不能悄悄丢弃。
+
 ### v1.4.0 双账号回归检查
 
 - Windows x64 上运行 `dotnet test ChromeSwitch.sln -c Release`。使用 Node.js 24 运行 `node --test-reporter=tap tests/companion.test.cjs`。CI 会检查 TRX 和 TAP 中的失败、跳过及未执行项。
@@ -284,10 +291,10 @@ $third = Start-Process -FilePath $exe -PassThru -ArgumentList 'https://three.exa
 ## 9. 离线与敏感数据验收
 
 1. 在人工可控的专用测试环境中断网，执行 Profile 发现、选号、规则维护、预览和本机浏览器拉起。
-2. 监测 ChromeSwitch 进程，确认无 TCP/UDP、DNS、遥测、更新或在线资源请求。
+2. 不点击「检查更新」时监测 ChromeSwitch 进程，确认无 TCP/UDP、DNS、遥测、更新或在线资源请求。
 3. 文件访问只应涉及本程序 JSON、固定 Local State、合法本地头像和已验证 exe 图标。
 4. 不得读取 Cookie、Login Data、History、Bookmarks、Sessions、Cache 或其他 Chrome 数据。
-5. **ChromeSwitch 自身纯离线；用户启动的浏览器访问目标网页可能联网。** 目标网页流量归属于浏览器，不归属于 ChromeSwitch。
+5. **手动更新仅访问 GitHub 及其发布资源服务。** 目标网页流量归属于浏览器，不归属于 ChromeSwitch。
 6. 自动化不得擅自断开宿主机网卡、代理或修改网络策略；需要物理断网的项目必须人工执行并记录。
 
 ## 10. 高 DPI、长文本与资源验收

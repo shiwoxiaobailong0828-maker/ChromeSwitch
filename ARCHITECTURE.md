@@ -1,5 +1,12 @@
 # ChromeSwitch 架构与实现契约
 
+## 1.4.1 手动更新
+
+- 仅管理中心的「检查更新」会创建联网客户端。独立的 ChromeSwitch.Updates 项目随单文件发布，使用 .NET 内置 HTTP 客户端，不接收用户自定义源。原有主程序集仍禁止直接网络调用。
+- 按钮请求固定 GitHub 仓库的 latest 正式版记录。本地比较三段数字版本，不跟随元数据重定向。仅下载同仓库同标签的 ChromeSwitch.exe，最多允许一次指向 GitHub 资源域名的 HTTPS 重定向。请求不附加用户配置、账号、网址、令牌或 Cookie。
+- 同目录独占更新锁。临时文件必须符合大小、GitHub 提供的 SHA-256、x64 GUI 格式及版本要求。替换后再次验证磁盘文件，启动成功以新管理窗口实际渲染的事件为准。失败则尝试恢复原文件。无需常驻程序或公开更新协议。
+- 发布资产及其摘要都来自 GitHub。摘要用于校验传输完整性，信任边界是仓库发布权限与 GitHub HTTPS 服务。扩展和用户配置不在替换范围内。
+
 ## 1.4.0 增量说明
 
 - config.json 的 dual 字段保存两个逻辑 ID、开关、七个窗口按键、滑动参数、分屏与查重策略和常用网站。沿用原互斥、合并、验证和原子写入流程。缺失该字段时保持旧版行为。
@@ -15,11 +22,11 @@
 ChromeSwitch 是一个 Windows x64、.NET 10、WPF 绿色便携程序，在本机稳定版 Chrome Profile 与其他已登记浏览器之间分流 `http`/`https` 链接。
 
 - 配置和规则只位于真实 `ChromeSwitch.exe` 同目录的 `config.json`、`rules.json`。
-- 不使用数据库、Electron、WebView2、云配置、遥测、在线头像或自动更新。
-- ChromeSwitch 自身不主动访问网络；用户启动的浏览器访问目标网页时可能联网。
+- 不使用数据库、Electron、WebView2、云配置、遥测、在线头像或定时更新。
+- 仅用户点击「检查更新」时访问 GitHub。用户启动的浏览器访问目标网页时可能联网。
 - 不读取 Chrome Cookie、密码、历史、书签、会话或缓存，不修改 Local State。
 - 注册仅使用约定的 HKCU 白名单；是否成为默认浏览器始终由用户在 Windows 设置中决定。
-- 无托盘、后台服务、文件/注册表监控、计划任务、开机自启或更新进程。
+- 无托盘、后台服务、文件/注册表监控、计划任务、开机自启或常驻更新进程。
 
 ## 2. 项目树与模块职责
 
@@ -29,6 +36,8 @@ build.ps1
 ARCHITECTURE.md
 HOW_TO_TEST.md
 DELIVERY_AUDIT.md
+src/ChromeSwitch.Updates/
+  GitHubReleaseClient.cs
 src/ChromeSwitch/
   ChromeSwitch.csproj
   app.manifest
@@ -519,7 +528,7 @@ pwsh -NoProfile -File .\build.ps1
 ### 全部红线
 
 1. **零驻留**：禁止托盘、后台服务、开机自启、计划任务、守护进程、文件监控、隐藏更新。
-2. **纯离线**：禁止网络调用、遥测、在线错误上报、远程配置、在线头像和更新检查。
+2. **默认离线**。仅允许上文所列的用户手动更新请求。禁止自动检查、遥测、在线错误上报、远程配置和在线头像。
 3. **Chrome 最小化**：只读固定 Local State 和合法本地头像；禁止其他 Chrome 数据与任何写回。
 4. **注册范围**：只允许本文 HKCU 三处；禁止 HKLM、其他 Classes、http/https、Run、UserChoice 和提权。
 5. **默认应用尊重用户**：只打开固定设置页，不强制或绕过 Windows 确认。

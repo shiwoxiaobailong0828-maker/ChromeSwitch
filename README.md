@@ -1,11 +1,17 @@
 # ChromeSwitch
 
-轻量、纯离线、零后台驻留的 Windows 浏览器账号与多浏览器分流工具。  
+本地分流、零后台驻留的 Windows 浏览器账号与多浏览器分流工具。
 点击外部 `http/https` 链接时弹出紧凑选号窗，一键选择要使用的 **Google Chrome 账号（Profile）**、**Microsoft Edge / Chrome Beta / Canary 多通道账号**或其他已安装浏览器，并支持通配符域名、路径前缀与来源应用感知分流。
 
-**[已发布的 Windows x64 单文件版](https://github.com/shiwoxiaobailong0828-maker/ChromeSwitch/releases/latest/download/ChromeSwitch.exe)** · [v1.4.0 更新说明](releases/v1.4.0.md)
+**[已发布的 Windows x64 单文件版](https://github.com/shiwoxiaobailong0828-maker/ChromeSwitch/releases/latest/download/ChromeSwitch.exe)** · [v1.4.1 更新说明](releases/v1.4.1.md)
 
-升级时退出 ChromeSwitch，先备份同目录中的 `config.json` 和 `rules.json`（若有），替换原位置的 `ChromeSwitch.exe`。使用换号助手时，请同时更新完整的 `chromeswitch-companion` 目录，在两个 Chrome 配置中分别重新加载扩展并重新连接。保持路径不变即可沿用原注册信息。
+## 手动检查更新
+
+双击打开管理中心，点击右上角的 **检查更新**。有更高的 GitHub 正式版时，程序会自动下载、校验并重启，无需再次确认。检查或下载过程中可以取消。启动和日常使用不检查更新。
+
+首次升级到 1.4.1 时，退出旧版，保留原目录中的 `config.json` 和 `rules.json`，手动替换一次 `ChromeSwitch.exe`。此后在可写目录里直接点按钮即可。程序不会降级，也不会把分支提交、测试包或预发布版当作更新。需要先在 GitHub Releases 发布带有 `ChromeSwitch.exe` 的更高正式版本。
+
+按钮只更新桌面程序，不改动扩展目录。已安装配套 1.4.0 换号助手的用户本次可以继续使用。若后续版本要求升级助手，请按该版本说明在两个 Chrome 配置中分别重新加载扩展。
 
 ## 1.4.0 双账号功能
 
@@ -36,7 +42,7 @@
   - **剪贴板直达 & 任务栏 Jump List**：支持 `ChromeSwitch.exe --clipboard` 提取剪贴板网址强制弹出选号窗，即使已有静默分流规则也会等待选择。也可通过任务栏右键菜单进入。
   - **效率启动器 / CLI 契约**：支持 `--list-targets [--json]` 与 `--open --target <id> [--kind chromeProfile|otherBrowser] [--incognito] <url>`，方便对接 PowerToys Run / Flow Launcher / AutoHotkey。
 - **便携绿色、纯离线、零驻留**：
-  - 单文件自包含 `ChromeSwitch.exe`（Windows x64，无需安装 .NET 运行时），零联网、零遥测、零后台常驻进程（选完即退）。
+  - 单文件自包含 `ChromeSwitch.exe`（Windows x64，无需安装 .NET 运行时），仅点击检查更新时联网、零遥测、零后台常驻进程（选完即退）。
   - 仅在运行时只读本机 Chrome/Edge `Local State` 显示名、主题色与本地头像，不触碰 Cookie/密码/历史记录。
 
 ## 快速上手
