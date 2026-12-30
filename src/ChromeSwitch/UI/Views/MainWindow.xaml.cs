@@ -25,6 +25,7 @@ public partial class MainWindow : Window
         _dual = dual;
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
+        InitializeUpdates();
         GlassLayer.Background = Styles.FrostedNoise.Brush;
         Interop.AcrylicBackdrop.Apply(this, Styles.ThemeManager.IsDarkTheme);
         DataContext = viewModel;

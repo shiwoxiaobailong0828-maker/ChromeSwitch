@@ -122,6 +122,26 @@ public sealed class DependencyAndForbiddenApiTests
     }
 
     [Fact]
+    public void OnlyManualReleaseClientMayUseHttp()
+    {
+        var root = Path.Combine(LocateRepositoryRoot(), "src");
+        var updateRoot = Path.Combine(root, "ChromeSwitch.Updates");
+        var files = Directory.GetFiles(updateRoot, "*.cs", SearchOption.AllDirectories)
+            .Select(p => Path.GetRelativePath(updateRoot, p).Replace('\\', '/'))
+            .Where(p => !p.StartsWith("bin/") && !p.StartsWith("obj/")).ToArray();
+        Assert.Equal("GitHubReleaseClient.cs", Assert.Single(files));
+        var source = File.ReadAllText(Path.Combine(updateRoot, files[0]));
+        Assert.DoesNotContain("Process.Start", source);
+        Assert.DoesNotContain("System.Windows", source);
+        Assert.DoesNotContain("System.Net.Sockets", source);
+        Assert.DoesNotContain("Registry", source);
+        Assert.DoesNotContain("Timer", source);
+        var uses = Directory.GetFiles(Path.Combine(root, "ChromeSwitch"), "*.cs", SearchOption.AllDirectories)
+            .Where(p => File.ReadAllText(p).Contains("new GitHubReleaseClient(", StringComparison.Ordinal));
+        Assert.Equal("MainWindow.Updates.cs", Path.GetFileName(Assert.Single(uses)));
+    }
+
+    [Fact]
     public void 测试工程与发布边界没有进入生产依赖()
     {
         var root = LocateRepositoryRoot();
@@ -130,7 +150,10 @@ public sealed class DependencyAndForbiddenApiTests
             .Where(element => element.Name.LocalName is "PackageReference" or "ProjectReference")
             .Select(element => element.Attribute("Include")?.Value ?? string.Empty)
             .ToArray();
-        Assert.Empty(references);
+        Assert.Equal(new[] { "../ChromeSwitch.Updates/ChromeSwitch.Updates.csproj" }, references);
+        Assert.Empty(project.Descendants("PackageReference"));
+        var updates = XDocument.Load(Path.Combine(root, "src", "ChromeSwitch.Updates", "ChromeSwitch.Updates.csproj"));
+        Assert.DoesNotContain(updates.Descendants(), e => e.Name.LocalName is "PackageReference" or "ProjectReference");
 
         var publish = Path.Combine(root, "artifacts", "publish", "win-x64");
         if (Directory.Exists(publish))

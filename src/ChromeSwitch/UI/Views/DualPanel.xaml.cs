@@ -74,6 +74,7 @@ public partial class DualPanel : UserControl
         Distance.Value = s.Distance;
         Dwell.Value = s.Dwell;
         SetKeys(s.Keys);
+        _initialEditor = ReadEditor();
     }
 
     private async Task<bool> SaveAsync(DualSettings s)
@@ -88,23 +89,31 @@ public partial class DualPanel : UserControl
         return true;
     }
 
+    private DualSettings _initialEditor = new();
+
+    internal bool HasDraft => SiteName.Text.Length > 0 || Address.Text.Length > 0 ||
+        ReadEditor() != (_initialEditor with { Favorites = _controller.Settings.Favorites });
+
+    private DualSettings ReadEditor() => _controller.Settings with
+    {
+        A = First.SelectedValue as string, B = Second.SelectedValue as string,
+        Compact = Compact.IsChecked == true, Gestures = Gesture.IsChecked == true,
+        Distance = (int)Distance.Value, Dwell = (int)Dwell.Value,
+        AllowBatch = Batch.IsChecked == true, AllowSwitch = Swap.IsChecked == true,
+        AllowBoth = Both.IsChecked == true, AllowSplit = Split.IsChecked == true,
+        Unwrap = Unwrap.IsChecked == true, Duplicates = (DuplicatePolicy)Policy.SelectedIndex,
+        Layout = (SplitLayout)LayoutChoice.SelectedIndex, Keys = string.Concat(_keys.Select(k => k.Text))
+    };
+
     private async Task SaveEditorAsync(bool connect)
     {
         IsEnabled = false;
         try
         {
-            var settings = _controller.Settings with
-            {
-                A = First.SelectedValue as string, B = Second.SelectedValue as string,
-                Compact = Compact.IsChecked == true, Gestures = Gesture.IsChecked == true,
-                Distance = (int)Distance.Value, Dwell = (int)Dwell.Value,
-                AllowBatch = Batch.IsChecked == true, AllowSwitch = Swap.IsChecked == true,
-                AllowBoth = Both.IsChecked == true, AllowSplit = Split.IsChecked == true,
-                Unwrap = Unwrap.IsChecked == true, Duplicates = (DuplicatePolicy)Policy.SelectedIndex,
-                Layout = (SplitLayout)LayoutChoice.SelectedIndex, Keys = string.Concat(_keys.Select(k => k.Text))
-            };
+            var settings = ReadEditor();
             if (connect && !settings.Paired) { Status.Text = "请先选择两个账号。"; return; }
             if (!await SaveAsync(settings)) return;
+            _initialEditor = settings;
             if (connect)
             {
                 Status.Text = "正在连接…";

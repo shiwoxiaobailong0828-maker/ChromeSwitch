@@ -47,6 +47,11 @@ jobs:
           }
           ./build.ps1
 
+      - name: Check one-click self-update on a running portable EXE
+        shell: pwsh
+        timeout-minutes: 6
+        run: ./tests/UpdateSmoke.ps1
+
       - name: Smoke-test packaged EXE with Chrome for Testing in two isolated profiles
         shell: pwsh
         timeout-minutes: 8

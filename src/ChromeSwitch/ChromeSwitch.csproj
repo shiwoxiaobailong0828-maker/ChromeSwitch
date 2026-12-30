@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ChromeSwitch</AssemblyName>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <RootNamespace>ChromeSwitch</RootNamespace>
     <StartupObject>ChromeSwitch.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -22,6 +22,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../ChromeSwitch.Updates/ChromeSwitch.Updates.csproj" />
     <Resource Include="Resources\app.ico" />
     <InternalsVisibleTo Include="ChromeSwitch.Tests" />
   </ItemGroup>
